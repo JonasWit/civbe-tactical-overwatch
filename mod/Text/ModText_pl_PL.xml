@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData>
+	<Language_pl_PL>
+		<Row Tag="TXT_KEY_TOW_STATUS_ON">
+			<Text>[COLOR_POSITIVE_TEXT]WŁĄCZONY[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_STATUS_OFF">
+			<Text>[COLOR_WARNING_TEXT]WYŁĄCZONY[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_STATUS_LABEL">
+			<Text>Stan</Text>
+		</Row>
+
+		<!-- Land / Naval Persistent Overwatch (MISSION_ALERT appendix) -->
+		<Row Tag="TXT_KEY_TOW_ALERT_OVERWATCH_HELP">
+			<Text>[NEWLINE][NEWLINE][COLOR_POSITIVE_TEXT]Overwatch (trwałe czuwanie):[ENDCOLOR][NEWLINE]- Automatycznie strzela w turze wroga, gdy cel (frakcja w stanie wojny, w tym jednostki cywilne, lub Obcy) wejdzie w pole widzenia i zasięg (max 1 strzał/turę).[NEWLINE]- Jeśli cel przeżyje lub jest już w zasięgu na końcu Twojej tury, jednostka automatycznie oddaje strzał ze swojego ruchu (priorytet: najniższe HP, potem najbliższy).[NEWLINE]- Nie przerywa czuwania po strzale ani po otrzymaniu ataku od wroga. Wyłączenie: ruch na inne pole, ręczny atak lub inny rozkaz (Ufortyfikuj/Pomiń/Uśpij/Lecz).</Text>
+		</Row>
+
+		<!-- Air Overwatch -->
+		<Row Tag="TXT_KEY_TOW_AIR_STATUS">
+			<Text>OVERWATCH LOTNICZY</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AIR_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Overwatch lotniczy[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AIR_HELP">
+			<Text>[NEWLINE]- Automatycznie atakuje z powietrza wrogów w zasięgu (frakcje w stanie wojny, w tym jednostki cywilne, oraz Obcych) — max 1 nalot na turę (reakcyjnie podczas ruchu wroga lub na końcu Twojej tury; priorytet: najniższe HP, potem najbliższy).[NEWLINE]- Bezpieczeństwo: leci tylko przy braku widocznych wrogich przechwytujących i gdy przeżyje z zapasem min. 15 HP (z buforem 1,25x na losowość kontrobrażeń). W przeciwnym razie wstrzymuje nalot i leczy się w bazie.[NEWLINE]- Trwałość: ruch lotniskowca utrzymuje tryb i aktualizuje pozycję; wyłączenie przez ponowne kliknięcie, ręczne przebazowanie lub Przechwytywanie.</Text>
+		</Row>
+
+		<!-- Orbital Overwatch -->
+		<Row Tag="TXT_KEY_TOW_ORBITAL_STATUS">
+			<Text>OVERWATCH ORBITALNY</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_ORBITAL_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Overwatch orbitalny[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_ORBITAL_HELP">
+			<Text>[NEWLINE]- Automatycznie ostrzeliwuje z orbity wrogów w zasięgu, w tym na polu dokładnie pod satelitą (frakcje w stanie wojny, także jednostki cywilne, oraz Obcych) — max 1 strzał na turę (reakcyjnie podczas ruchu wroga lub na końcu Twojej tury; priorytet: najniższe HP, potem najbliższy).[NEWLINE]- Ostrzał orbitalny nie zadaje satelicie kontrobrażeń. Wyłączenie: ponowne kliknięcie przycisku lub deorbitacja satelity.</Text>
+		</Row>
+
+		<!-- Auto-Hunt: Extermination (Aliens) -->
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_STATUS">
+			<Text>EKSTERMINACJA (OBCY)</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Eksterminacja[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_HELP">
+			<Text>[NEWLINE]- Samodzielnie eksploruje mapę, poluje na Obcych (jednostki dystansowe zawsze strzelają z dystansu, artyleria rozstawia się automatycznie, jednostki wręcz walczą wręcz) oraz wchodzi na puste gniazda Obcych (lądowe czyszczą gniazda lądowe; okręty/poduszkowce oceaniczne).[NEWLINE]- Atakuje wyłącznie wtedy, gdy przewidywana walka jest wygrana (z zapasem min. 15 HP po buforze 1,25x). Jeśli każdy możliwy atak kończyłby się przegraną, wraca do najbliższego własnego miasta i leczy się do min. 80 HP.[NEWLINE]- Wyłączenie: ponowne kliknięcie przycisku, przełączenie na Autoatak (Wojna) lub ręczny ruch jednostki.</Text>
+		</Row>
+
+		<!-- Auto-Hunt: War Auto-Attack -->
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_STATUS">
+			<Text>AUTOATAK (WOJNA)</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Autoatak (Wojna)[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_HELP">
+			<Text>[NEWLINE]- Samodzielnie szuka i atakuje jednostki cywilizacji, z którymi jesteś w stanie wojny (nigdy nie atakuje Obcych ani neutralnych frakcji i omija ich zamknięte granice). Jednostki dystansowe zawsze strzelają z dystansu, a artyleria rozstawia się automatycznie.[NEWLINE]- Atakuje wyłącznie wtedy, gdy przewidywana walka jest wygrana (z zapasem min. 15 HP po buforze 1,25x). Jeśli każdy możliwy atak kończyłby się przegraną, wraca do najbliższego własnego miasta i leczy się do min. 80 HP.[NEWLINE]- Wyłączenie: ponowne kliknięcie przycisku, przełączenie na Eksterminację lub ręczny ruch jednostki.</Text>
+		</Row>
+	</Language_pl_PL>
+</GameData>

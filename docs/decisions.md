@@ -1,0 +1,34 @@
+# Architectural Decisions
+
+## ADR-001: Load Lua Adapters via `InGameUIAddin` Instead of Overriding `InGame.lua`
+
+- **Problem:** Overriding `InGame.lua` via VFS causes conflicts with virtually every other UI mod for *Civilization: Beyond Earth*.
+- **Decision:** Register `UI/InGame/SentryOverwatch.lua` and `UI/InGame/AutoHunt.lua` as `<EntryPoint type="InGameUIAddin">` entries in `.modinfo`, while marking `SentryOverwatchCore.lua` and `AutoHuntCore.lua` as `import="1"` so `include(...)` resolves via CivBE's VFS.
+- **Rejected alternatives:**
+  - Overriding `InGame.lua` with `include(...)` calls — rejected due to unnecessary mod incompatibility.
+- **Consequences:** `InGame.lua` stays untouched. Only `UnitPanel.lua` uses a VFS override (`import="1"`).
+
+## ADR-002: Target Rising Tide (`Expansion1`) for `UnitPanel.lua`
+
+- **Problem:** Base CivBE (`77,534` bytes) and *Rising Tide* (`84,658` bytes) ship incompatible `UnitPanel.lua` files (aquatic cities, orbital UI, Rising Tide unit actions).
+- **Decision:** Base `mod/UI/InGame/WorldView/UnitPanel.lua` on *Rising Tide* and declare Rising Tide (`54D2B257-C591-4045-8F17-A69F033166C7`) as a `<Dependency>` in `.modinfo`.
+- **Rejected alternatives:**
+  - Shipping Base CivBE `UnitPanel.lua` — rejected because it breaks Rising Tide UI.
+  - Maintaining two separate mod packages — deferred until there is demand for a Base-only release.
+- **Consequences:** Mod requires *Rising Tide* and may conflict with other mods that replace `UnitPanel.lua`.
+
+## ADR-003: Bilingual Localization (`en_US` + `pl_PL`) via `<UpdateDatabase>`
+
+- **Problem:** Hardcoded single-language strings in `UnitPanel.lua` degrade UX for international players.
+- **Decision:** Externalize all custom button titles, tooltips, and status banners to `TXT_KEY_TOW_*` keys loaded via `<UpdateDatabase>` from `Text/ModText_en_US.xml` and `Text/ModText_pl_PL.xml`, enforced by `ModPackageTests`.
+- **Rejected alternatives:**
+  - Hardcoded English or Polish strings inside Lua — rejected for maintainability and accessibility.
+- **Consequences:** English and Polish game clients automatically display native text without Lua changes.
+
+## ADR-004: In-Process MoonSharp BDD Harness & Manifest Tests Instead of Headless Live-Game E2E
+
+- **Problem:** *Civilization: Beyond Earth* is a proprietary DirectX desktop binary with no headless test runner or scriptable CI launch harness.
+- **Decision:** Verify all pure Lua 5.1 decision logic with xUnit + MoonSharp core tests, verify engine-adapter behavior via an in-process fake CivBE runtime harness (including real CivBE API contracts such as `CanEmbark(plot)`, `MISSION_SLEEP` rejection on fortifiable units, and `PROMOTION_MUST_SET_UP`), and verify `.modinfo` XML, MD5 hashes, localization coverage, and release `.zip` contents automatically in `scripts/check.ps1`.
+- **Rejected alternatives:**
+  - Automated GUI/DirectX E2E driving Steam + CivBE — rejected as brittle and impossible in headless CI.
+- **Consequences:** Core logic, adapters, and packaging are deterministically verified in <1 second; live-game verification of new `.modinfo` releases requires a manual launch check in CivBE's Mods menu.

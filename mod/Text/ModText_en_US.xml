@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData>
+	<Language_en_US>
+		<Row Tag="TXT_KEY_TOW_STATUS_ON">
+			<Text>[COLOR_POSITIVE_TEXT]ENABLED[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_STATUS_OFF">
+			<Text>[COLOR_WARNING_TEXT]DISABLED[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_STATUS_LABEL">
+			<Text>Status</Text>
+		</Row>
+
+		<!-- Land / Naval Persistent Overwatch (MISSION_ALERT appendix) -->
+		<Row Tag="TXT_KEY_TOW_ALERT_OVERWATCH_HELP">
+			<Text>[NEWLINE][NEWLINE][COLOR_POSITIVE_TEXT]Overwatch (Persistent Alert):[ENDCOLOR][NEWLINE]- Automatically fires during enemy turns when a hostile target (civilization at war, including civilians, or Aliens) enters sight and range (max 1 shot/turn).[NEWLINE]- If a target survives or is already in range at the end of your turn, the unit automatically fires using its turn action (priority: lowest HP, then nearest).[NEWLINE]- Persists after firing and even if attacked by enemies. Cancelled by moving to another tile, manual attack, or issuing Hold/Skip/Sleep/Heal.</Text>
+		</Row>
+
+		<!-- Air Overwatch -->
+		<Row Tag="TXT_KEY_TOW_AIR_STATUS">
+			<Text>AIR OVERWATCH</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AIR_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Air Overwatch[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AIR_HELP">
+			<Text>[NEWLINE]- Automatically launches air strikes against enemies in range (civilizations at war, including civilians, and Aliens) — max 1 strike per turn (reactively on enemy movement or at end of your turn; priority: lowest HP, then nearest).[NEWLINE]- Survivability check: strikes only when no visible enemy interceptors cover the target and expected survival HP is at least 15 HP (with a 1.25x counter-damage safety margin). Otherwise holds fire and heals at base.[NEWLINE]- Persistence: moving a Carrier keeps Air Overwatch active and updates position; cancelled by clicking again, manual rebasing, or switching to Intercept.</Text>
+		</Row>
+
+		<!-- Orbital Overwatch -->
+		<Row Tag="TXT_KEY_TOW_ORBITAL_STATUS">
+			<Text>ORBITAL OVERWATCH</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_ORBITAL_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Orbital Overwatch[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_ORBITAL_HELP">
+			<Text>[NEWLINE]- Automatically fires from orbit at enemies in range, including directly beneath the satellite (civilizations at war, including civilians, and Aliens) — max 1 shot per turn (reactively on enemy movement or at end of your turn; priority: lowest HP, then nearest).[NEWLINE]- Orbital strikes take no counter-damage. Cancelled by clicking again or when the satellite deorbits.</Text>
+		</Row>
+
+		<!-- Auto-Hunt: Extermination (Aliens) -->
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_STATUS">
+			<Text>EXTERMINATION (ALIENS)</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Extermination[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_EXTERMINATION_HELP">
+			<Text>[NEWLINE]- Autonomously explores the map, hunts Aliens (ranged units always fire from range, artillery deploys automatically, melee units fight in melee), and clears empty Alien Nests (land units clear land nests; naval/hover clear ocean nests).[NEWLINE]- Engages only when predicted combat is winnable (at least 15 HP remaining after a 1.25x safety margin). If every visible fight is a loss, retreats to the nearest friendly city and heals to at least 80 HP.[NEWLINE]- Cancelled by clicking again, switching to Auto-Attack (War), or manually moving the unit.</Text>
+		</Row>
+
+		<!-- Auto-Hunt: War Auto-Attack -->
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_STATUS">
+			<Text>AUTO-ATTACK (WAR)</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_TITLE">
+			<Text>[COLOR_POSITIVE_TEXT]Auto-Attack (War)[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_WAR_HUNT_HELP">
+			<Text>[NEWLINE]- Autonomously hunts units of civilizations you are at war with (never attacks Aliens or neutral factions and avoids closed neutral borders). Ranged units always fire from range and artillery deploys automatically.[NEWLINE]- Engages only when predicted combat is winnable (at least 15 HP remaining after a 1.25x safety margin). If every visible fight is a loss, retreats to the nearest friendly city and heals to at least 80 HP.[NEWLINE]- Cancelled by clicking again, switching to Extermination, or manually moving the unit.</Text>
+		</Row>
+	</Language_en_US>
+</GameData>
