@@ -300,13 +300,41 @@ function SentryOverwatchCore.CreatePersistentSentryRegistry()
 		return pos ~= nil and pos.x == x and pos.y == y
 	end
 
+	local function exportEntries(playerID)
+		local out = {}
+		local playerMap = entriesByPlayer[playerID]
+		if playerMap == nil then
+			return out
+		end
+		for unitID, entry in pairs(playerMap) do
+			if entry ~= nil then
+				out[unitID] = { x = entry.x, y = entry.y, transportID = entry.transportID or -1 }
+			end
+		end
+		return out
+	end
+
+	local function importEntries(playerID, entries)
+		entriesByPlayer[playerID] = nil
+		if type(entries) ~= "table" then
+			return
+		end
+		for unitID, entry in pairs(entries) do
+			if entry ~= nil and entry.x ~= nil and entry.y ~= nil then
+				register(playerID, unitID, entry.x, entry.y, entry.transportID or -1)
+			end
+		end
+	end
+
 	return {
 		Register = register,
 		Unregister = unregister,
 		GetEntry = getEntry,
 		UpdatePosition = updatePosition,
 		IsRegistered = isRegistered,
-		IsRegisteredAt = isRegisteredAt
+		IsRegisteredAt = isRegisteredAt,
+		ExportEntries = exportEntries,
+		ImportEntries = importEntries
 	}
 end
 

@@ -304,13 +304,42 @@ function AutoHuntCore.CreateModeRegistry()
 		return entry ~= nil and entry.isRetreating == true
 	end
 
+	local function exportEntries(playerID)
+		local out = {}
+		local playerMap = entriesByPlayer[playerID]
+		if playerMap == nil then
+			return out
+		end
+		for unitID, entry in pairs(playerMap) do
+			if entry ~= nil and entry.mode ~= nil and entry.mode ~= AutoHuntCore.Modes.NONE then
+				out[unitID] = { mode = entry.mode, isRetreating = entry.isRetreating == true }
+			end
+		end
+		return out
+	end
+
+	local function importEntries(playerID, entries)
+		entriesByPlayer[playerID] = nil
+		if type(entries) ~= "table" then
+			return
+		end
+		for unitID, entry in pairs(entries) do
+			if entry ~= nil and entry.mode ~= nil and entry.mode ~= AutoHuntCore.Modes.NONE then
+				setMode(playerID, unitID, entry.mode)
+				setRetreating(playerID, unitID, entry.isRetreating == true)
+			end
+		end
+	end
+
 	return {
 		GetEntry = getEntry,
 		SetMode = setMode,
 		ToggleMode = toggleMode,
 		GetMode = getMode,
 		SetRetreating = setRetreating,
-		IsRetreating = isRetreating
+		IsRetreating = isRetreating,
+		ExportEntries = exportEntries,
+		ImportEntries = importEntries
 	}
 end
 

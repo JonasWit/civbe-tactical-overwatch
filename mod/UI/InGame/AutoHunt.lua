@@ -23,6 +23,9 @@
 if AutoHuntCore == nil and type(include) == "function" then
 	include("AutoHuntCore")
 end
+if TacticalStateStore == nil and type(include) == "function" then
+	pcall(include, "TacticalStateStore")
+end
 
 if g_AutoHuntRegistered then
 	return
@@ -39,6 +42,25 @@ local MAX_SUBSTEPS_PER_TURN = 4
 local g_registry = AutoHuntCore.CreateModeRegistry()
 local g_isExecutingAutoHunt = false
 local g_actedThisTurn = {}
+local g_hydratedPlayers = {}
+
+local function isCallable(value)
+	if type(value) == "function" then
+		return true
+	end
+	if type(value) == "table" then
+		local mt = getmetatable(value)
+		return mt ~= nil and type(mt.__call) == "function"
+	end
+	return false
+end
+
+local function persistPlayerState(playerID)
+	if TacticalStateStore == nil or type(TacticalStateStore.SaveSection) ~= "function" then
+		return
+	end
+	TacticalStateStore.SaveSection(playerID, "AH", g_registry.ExportEntries(playerID))
+end
 
 local function makeTurnKey(playerID, unitID)
 	return tostring(playerID) .. ":" .. tostring(unitID)
@@ -118,15 +140,19 @@ local function canTeamEmbark(ownerTeam)
 	if ownerTeam == nil or type(ownerTeam.IsHasTech) ~= "function" then
 		return false
 	end
-	if GameInfo == nil or type(GameInfo.Technologies) ~= "function" then
+	if GameInfo == nil or not isCallable(GameInfo.Technologies) then
 		return false
 	end
-	for tech in GameInfo.Technologies() do
-		if (tech.AllowsEmbarking == true or tech.AllowsEmbarking == 1) and ownerTeam:IsHasTech(tech.ID) then
-			return true
+	local hasEmbark = false
+	pcall(function()
+		for tech in GameInfo.Technologies() do
+			if (tech.AllowsEmbarking == true or tech.AllowsEmbarking == 1) and ownerTeam:IsHasTech(tech.ID) then
+				hasEmbark = true
+				break
+			end
 		end
-	end
-	return false
+	end)
+	return hasEmbark
 end
 
 local function isPlotPassableForUnit(ownerID, ownerTeamID, ownerTeam, unit, plot, canLandEmbark, fromArea)
@@ -452,10 +478,11 @@ local function executeActionForUnit(ownerID, player, unit, mode)
 			exploreTarget = exploreTarget
 		})
 
-		if action.kind == "RETREAT_TO_CITY" or action.kind == "HEAL" then
-			g_registry.SetRetreating(ownerID, unit:GetID(), true)
-		else
-			g_registry.SetRetreating(ownerID, unit:GetID(), false)
+		local wasRetreating = g_registry.IsRetreating(ownerID, unit:GetID())
+		local nowRetreating = (action.kind == "RETREAT_TO_CITY" or action.kind == "HEAL")
+		g_registry.SetRetreating(ownerID, unit:GetID(), nowRetreating)
+		if wasRetreating ~= nowRetreating then
+			persistPlayerState(ownerID)
 		end
 
 		-- Siege/Artillery units (PROMOTION_MUST_SET_UP) must deploy before CanRangeStrikeAt returns true.
@@ -567,15 +594,61 @@ local function runAutoHuntStepForUnit(playerID, unitID)
 	end
 end
 
+local function ensureHydrated(playerID)
+	if playerID == nil or g_hydratedPlayers[playerID] then
+		return
+	end
+	if Players == nil or Players[playerID] == nil then
+		return
+	end
+	g_hydratedPlayers[playerID] = true
+
+	if TacticalStateStore == nil or type(TacticalStateStore.LoadSection) ~= "function" then
+		return
+	end
+	local saved = TacticalStateStore.LoadSection(playerID, "AH")
+	if type(saved) ~= "table" or next(saved) == nil then
+		return
+	end
+
+	local player = Players[playerID]
+	local pruned = {}
+	local restoredCount = 0
+	local droppedCount = 0
+	for unitID, entry in pairs(saved) do
+		local unit = (type(player.GetUnitByID) == "function") and player:GetUnitByID(unitID) or nil
+		if unit ~= nil and isEligibleCombatUnit(unit) then
+			pruned[unitID] = entry
+			restoredCount = restoredCount + 1
+		else
+			droppedCount = droppedCount + 1
+		end
+	end
+
+	g_registry.ImportEntries(playerID, pruned)
+	if droppedCount > 0 then
+		persistPlayerState(playerID)
+	end
+	if restoredCount > 0 then
+		print(string.format("[AutoHunt] Restored %d units for player=%d (pruned=%d)", restoredCount, playerID, droppedCount))
+		if Events ~= nil and Events.SerialEventUnitInfoDirty ~= nil and type(Events.SerialEventUnitInfoDirty.Fire) == "function" then
+			pcall(function() Events.SerialEventUnitInfoDirty.Fire() end)
+		end
+	end
+end
+
 local function OnToggleMode(playerID, unitID, requestedMode)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local unit = (player ~= nil) and player:GetUnitByID(unitID) or nil
 	if unit == nil or not isEligibleCombatUnit(unit) then
 		g_registry.SetMode(playerID, unitID, AutoHuntCore.Modes.NONE)
+		persistPlayerState(playerID)
 		return
 	end
 
 	local newMode = g_registry.ToggleMode(playerID, unitID, requestedMode)
+	persistPlayerState(playerID)
 	print(string.format("[AutoHunt] Mode=%s for player=%d unit=%d", tostring(newMode), playerID, unitID))
 	if newMode ~= AutoHuntCore.Modes.NONE then
 		g_actedThisTurn[makeTurnKey(playerID, unitID)] = true
@@ -587,6 +660,7 @@ local function OnQueryMode(playerID, unitID, outBox)
 	if outBox == nil then
 		return
 	end
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local unit = (player ~= nil) and player:GetUnitByID(unitID) or nil
 	if unit == nil or not isEligibleCombatUnit(unit) then
@@ -597,6 +671,7 @@ local function OnQueryMode(playerID, unitID, outBox)
 end
 
 local function processAutoHuntUnitsForPlayerTurn(playerID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil or not player:IsAlive() then
 		return
@@ -610,10 +685,12 @@ local function processAutoHuntUnitsForPlayerTurn(playerID)
 		end
 	end
 
+	local changed = false
 	for _, unitID in ipairs(unitIDs) do
 		local unit = player:GetUnitByID(unitID)
 		if unit == nil or not isEligibleCombatUnit(unit) then
 			g_registry.SetMode(playerID, unitID, AutoHuntCore.Modes.NONE)
+			changed = true
 		else
 			local key = makeTurnKey(playerID, unitID)
 			if not g_actedThisTurn[key] then
@@ -623,6 +700,9 @@ local function processAutoHuntUnitsForPlayerTurn(playerID)
 				putAutoHuntUnitToRest(unit)
 			end
 		end
+	end
+	if changed then
+		persistPlayerState(playerID)
 	end
 end
 
@@ -645,10 +725,18 @@ local function OnUnitSetXY(movingPlayerID, movingUnitID)
 	if g_isExecutingAutoHunt then
 		return
 	end
+	ensureHydrated(movingPlayerID)
 	-- Manual player movement cancels Auto-Hunt cleanly.
 	if g_registry.GetMode(movingPlayerID, movingUnitID) ~= AutoHuntCore.Modes.NONE then
 		g_registry.SetMode(movingPlayerID, movingUnitID, AutoHuntCore.Modes.NONE)
+		persistPlayerState(movingPlayerID)
 		print(string.format("[AutoHunt] Cancelled by manual move: player=%d unit=%d", movingPlayerID, movingUnitID))
+	end
+end
+
+local function OnLoadScreenClose()
+	if Game ~= nil then
+		ensureHydrated(Game.GetActivePlayer())
 	end
 end
 
@@ -659,6 +747,9 @@ end
 if Events ~= nil and Events.ActivePlayerTurnStart ~= nil then
 	Events.ActivePlayerTurnStart.Add(OnActivePlayerTurnStart)
 end
+if Events ~= nil and Events.LoadScreenClose ~= nil then
+	Events.LoadScreenClose.Add(OnLoadScreenClose)
+end
 if LuaEvents ~= nil then
 	if LuaEvents.AutoHunt_ToggleMode ~= nil then
 		LuaEvents.AutoHunt_ToggleMode.Add(OnToggleMode)
@@ -667,4 +758,7 @@ if LuaEvents ~= nil then
 		LuaEvents.AutoHunt_QueryMode.Add(OnQueryMode)
 	end
 end
-print("[AutoHunt] Loaded and registered (Eksterminacja + Autoatak Wojna).")
+if Game ~= nil and Players ~= nil then
+	pcall(function() ensureHydrated(Game.GetActivePlayer()) end)
+end
+print("[AutoHunt] Loaded and registered (Eksterminacja + Autoatak Wojna + Persistence).")

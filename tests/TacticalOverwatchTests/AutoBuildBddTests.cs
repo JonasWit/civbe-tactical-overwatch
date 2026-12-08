@@ -77,16 +77,23 @@ public sealed class AutoBuildBddTests
             { ID = 5, Type = 'BUILDING_HEADQUARTERS', BuildingClass = 'BUILDINGCLASS_HEADQUARTERS', Cost = 50 }
         }
 
-        GameInfo = {
-            BuildingClasses = BuildingClassesMap,
-            Buildings = function()
+        local buildingsTable = {}
+        for _, b in ipairs(BuildingsList) do buildingsTable[b.ID] = b end
+        setmetatable(buildingsTable, {
+            __call = function()
                 local i = 0
                 return function() i = i + 1; return BuildingsList[i] end
             end
+        })
+
+        GameInfo = {
+            BuildingClasses = BuildingClassesMap,
+            Buildings = buildingsTable
         }
 
         RecommenderCity = nil
         PushOrderLog = {}
+        DelayCityPushOrder = false
         Players = {}
 
         Game = {
@@ -104,8 +111,13 @@ public sealed class AutoBuildBddTests
                     cityID = city:GetID(), orderType = orderType, data1 = data1,
                     bAlt = bAlt, bShift = bShift, bCtrl = bCtrl
                 })
-                city.queueLength = 1
-                city.productionBuilding = (orderType == OrderTypes.ORDER_CONSTRUCT) and data1 or -1
+                if not DelayCityPushOrder then
+                    city.queueLength = 1
+                    city.productionBuilding = (orderType == OrderTypes.ORDER_CONSTRUCT) and data1 or -1
+                    city.productionUnit = -1
+                    city.productionProject = -1
+                    city.productionProcess = -1
+                end
             end
         }
 
@@ -391,6 +403,97 @@ public sealed class AutoBuildBddTests
                 and (#PushOrderLog == 1) and (PushOrderLog[1].data1 == 2)
 
             return initiallyOff and nowOn
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenCityRunningEnergyProcess_WhenAutoBuildToggledOnWithAsyncPushOrder_ThenItReplacesProcessAndDoesNotSelfCancel()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            DelayCityPushOrder = true
+            local city = MakeCity({
+                id = 80, owner = 0, name = 'EnergyCity',
+                queueLength = 1, productionProcess = 0, -- PROCESS_ENERGY
+                constructible = { [1] = true, [2] = true }
+            })
+            MakePlayer({ id = 0, cities = { city } })
+
+            LuaEvents.AutoBuild_ToggleCity(0, 80)
+
+            local qImmediate = { enabled = false }
+            LuaEvents.AutoBuild_QueryCity(0, 80, qImmediate)
+
+            city.productionProcess = -1
+            city.productionBuilding = 2
+            Events.SerialEventCityInfoDirty.Fire()
+
+            local qSettled = { enabled = false }
+            LuaEvents.AutoBuild_QueryCity(0, 80, qSettled)
+
+            city.productionBuilding = -1
+            city.productionProcess = 0
+            Events.SerialEventCityInfoDirty.Fire()
+
+            local qAfterManualProcess = { enabled = true }
+            LuaEvents.AutoBuild_QueryCity(0, 80, qAfterManualProcess)
+
+            return (#PushOrderLog == 1) and (PushOrderLog[1].data1 == 2)
+                and qImmediate.enabled and qSettled.enabled and (not qAfterManualProcess.enabled)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenCityRunningProcessWithNoBuildingsAvailable_WhenNewBuildingUnlocksLater_ThenAutoBuildReplacesProcessAutomatically()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            local city = MakeCity({
+                id = 85, owner = 0, name = 'ScienceCity',
+                queueLength = 1, productionProcess = 1, -- PROCESS_RESEARCH
+                constructible = {}
+            })
+            MakePlayer({ id = 0, cities = { city } })
+
+            LuaEvents.AutoBuild_ToggleCity(0, 85)
+            local stayedOnProcess = (#PushOrderLog == 0) and (city.productionProcess == 1)
+
+            local qBefore = { enabled = false }
+            LuaEvents.AutoBuild_QueryCity(0, 85, qBefore)
+
+            city.constructible[1] = true
+            GameEvents.PlayerDoTurn.Fire(0)
+
+            return stayedOnProcess and qBefore.enabled and (#PushOrderLog == 1) and (PushOrderLog[1].data1 == 1)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenCityMidBuildingUnit_WhenAutoBuildToggledOn_ThenItLetsUnitFinishFirstAndQueuesBuildingWhenIdle()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            local city = MakeCity({
+                id = 90, owner = 0, name = 'BarracksCity',
+                queueLength = 1, productionUnit = 7,
+                constructible = { [1] = true, [2] = true }
+            })
+            MakePlayer({ id = 0, cities = { city } })
+
+            LuaEvents.AutoBuild_ToggleCity(0, 90)
+            local unitPreserved = (#PushOrderLog == 0) and (city.productionUnit == 7)
+
+            local qMid = { enabled = false }
+            LuaEvents.AutoBuild_QueryCity(0, 90, qMid)
+
+            city.queueLength = 0
+            city.productionUnit = -1
+            GameEvents.PlayerDoTurn.Fire(0)
+
+            return unitPreserved and qMid.enabled and (#PushOrderLog == 1) and (PushOrderLog[1].data1 == 2)
         ");
         Assert.True(ok.Boolean);
     }

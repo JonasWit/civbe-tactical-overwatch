@@ -8,8 +8,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.1.0',
-    [int]$ModVersion = 3
+    [string]$Version = '1.2.0',
+    [int]$ModVersion = 4
 )
 
 Set-StrictMode -Version Latest
@@ -28,17 +28,19 @@ $risingTideDlcId = '54D2B257-C591-4045-8F17-A69F033166C7'
 
 # Explicit deterministic manifest of mod files and their VFS import flags.
 $manifestFiles = @(
-    @{ Path = 'UI/InGame/SentryOverwatchCore.lua'; Import = 1 },
-    @{ Path = 'UI/InGame/SentryOverwatch.lua';     Import = 0 },
-    @{ Path = 'UI/InGame/AutoHuntCore.lua';        Import = 1 },
-    @{ Path = 'UI/InGame/AutoHunt.lua';            Import = 0 },
-    @{ Path = 'UI/InGame/AutoBuildCore.lua';       Import = 1 },
-    @{ Path = 'UI/InGame/AutoBuild.lua';           Import = 0 },
-    @{ Path = 'UI/InGame/WorldView/UnitPanel.lua'; Import = 1 },
-    @{ Path = 'UI/InGame/CityView/CityView.xml';   Import = 1 },
-    @{ Path = 'UI/InGame/CityView/CityView.lua';   Import = 1 },
-    @{ Path = 'Text/ModText_en_US.xml';            Import = 0 },
-    @{ Path = 'Text/ModText_pl_PL.xml';            Import = 0 }
+    @{ Path = 'UI/InGame/TacticalStateStoreCore.lua'; Import = 1 },
+    @{ Path = 'UI/InGame/TacticalStateStore.lua';     Import = 1 },
+    @{ Path = 'UI/InGame/SentryOverwatchCore.lua';    Import = 1 },
+    @{ Path = 'UI/InGame/SentryOverwatch.lua';        Import = 0 },
+    @{ Path = 'UI/InGame/AutoHuntCore.lua';           Import = 1 },
+    @{ Path = 'UI/InGame/AutoHunt.lua';               Import = 0 },
+    @{ Path = 'UI/InGame/AutoBuildCore.lua';          Import = 1 },
+    @{ Path = 'UI/InGame/AutoBuild.lua';              Import = 0 },
+    @{ Path = 'UI/InGame/WorldView/UnitPanel.lua';    Import = 1 },
+    @{ Path = 'UI/InGame/CityView/CityView.xml';      Import = 1 },
+    @{ Path = 'UI/InGame/CityView/CityView.lua';      Import = 1 },
+    @{ Path = 'Text/ModText_en_US.xml';               Import = 0 },
+    @{ Path = 'Text/ModText_pl_PL.xml';               Import = 0 }
 )
 
 if (Test-Path -LiteralPath $stagedDir) {
@@ -72,7 +74,7 @@ $modInfoXml = @"
     <Name>CivBE Tactical Overwatch</Name>
     <Stability>Stable</Stability>
     <Teaser>Persistent Overwatch (Land/Naval/Air/Orbital), Autonomous Combat (Extermination &amp; War), and City Auto-Build Buildings.</Teaser>
-    <Description>Adds persistent reactive Overwatch for Land/Naval ranged units (Alert), Air units (with survivability and interceptor checks, carrier-aware), and attacking Orbital satellites (including tiles directly beneath), two autonomous combat modes (Extermination with automatic Rising Tide nest pillaging, and Auto-Attack War with artillery setup and nearest-city retreat), and a per-city Auto-Build Buildings toggle (Advisor recommendations first, then cheapest normal building). Includes English and Polish localization. Requires Rising Tide.</Description>
+    <Description>Adds persistent reactive Overwatch for Land/Naval ranged units (Alert), Air units (with survivability and interceptor checks, carrier-aware), and attacking Orbital satellites (including tiles directly beneath), two autonomous combat modes (Extermination with automatic Rising Tide nest pillaging, and Auto-Attack War with artillery setup and nearest-city retreat), and a per-city Auto-Build Buildings toggle (Advisor recommendations first, then cheapest normal building; immediately replaces idle or Energy/Research City Processes). All active unit and city modes persist cleanly across Save/Load inside .CivBESave files. Includes English and Polish localization. Requires Rising Tide.</Description>
     <Authors>JonasWit</Authors>
     <HideSetupGame>0</HideSetupGame>
     <AffectsSavedGames>0</AffectsSavedGames>

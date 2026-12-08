@@ -61,14 +61,31 @@ function AutoBuildCore.SelectNextBuilding(candidates)
 	return best
 end
 
-function AutoBuildCore.HasManualProductionOverride(expectedOrder, currentOrder)
+function AutoBuildCore.CanAutoReplaceOrder(currentOrder)
+	if currentOrder == nil or currentOrder.kind == nil then
+		return true
+	end
+	return currentOrder.kind == "IDLE" or currentOrder.kind == "PROCESS"
+end
+
+local function ordersEqual(a, b)
+	if a == nil or b == nil then
+		return false
+	end
+	return (a.kind == b.kind) and ((a.id or -1) == (b.id or -1))
+end
+
+function AutoBuildCore.HasManualProductionOverride(expectedOrder, currentOrder, replacingOrder)
 	if currentOrder == nil or currentOrder.kind == nil or currentOrder.kind == "IDLE" then
+		return false
+	end
+	if replacingOrder ~= nil and ordersEqual(replacingOrder, currentOrder) then
 		return false
 	end
 	if expectedOrder == nil or expectedOrder.kind == nil then
 		return true
 	end
-	return (currentOrder.kind ~= expectedOrder.kind) or ((currentOrder.id or -1) ~= (expectedOrder.id or -1))
+	return not ordersEqual(expectedOrder, currentOrder)
 end
 
 function AutoBuildCore.CreateCityRegistry()
@@ -94,7 +111,8 @@ function AutoBuildCore.CreateCityRegistry()
 		local map = getPlayerMap(playerID, true)
 		map[cityID] = {
 			enabled = true,
-			expectedOrder = expectedOrder or { kind = "IDLE", id = -1 }
+			expectedOrder = expectedOrder or { kind = "IDLE", id = -1 },
+			replacingOrder = nil
 		}
 		return true
 	end
@@ -126,16 +144,69 @@ function AutoBuildCore.CreateCityRegistry()
 		return map[cityID].expectedOrder
 	end
 
+	local function setReplacingOrder(playerID, cityID, order)
+		local map = getPlayerMap(playerID, false)
+		if map ~= nil and map[cityID] ~= nil then
+			map[cityID].replacingOrder = order
+		end
+	end
+
+	local function getReplacingOrder(playerID, cityID)
+		local map = getPlayerMap(playerID, false)
+		if map == nil or map[cityID] == nil then
+			return nil
+		end
+		return map[cityID].replacingOrder
+	end
+
+	local function clearReplacingOrder(playerID, cityID)
+		setReplacingOrder(playerID, cityID, nil)
+	end
+
+	local function exportEntries(playerID)
+		local out = {}
+		local map = getPlayerMap(playerID, false)
+		if map == nil then
+			return out
+		end
+		for cityID, entry in pairs(map) do
+			if entry ~= nil and entry.enabled == true then
+				local ord = entry.expectedOrder or { kind = "IDLE", id = -1 }
+				out[cityID] = {
+					enabled = true,
+					expectedOrder = { kind = ord.kind or "IDLE", id = ord.id or -1 }
+				}
+			end
+		end
+		return out
+	end
+
+	local function importEntries(playerID, entries)
+		entriesByPlayer[playerID] = nil
+		if type(entries) ~= "table" then
+			return
+		end
+		for cityID, entry in pairs(entries) do
+			if entry ~= nil then
+				local ord = entry.expectedOrder or { kind = "IDLE", id = -1 }
+				setEnabled(playerID, cityID, true, { kind = ord.kind or "IDLE", id = ord.id or -1 })
+			end
+		end
+	end
+
 	local function pruneMissingCities(playerID, validCityIDSet)
 		local map = getPlayerMap(playerID, false)
 		if map == nil then
-			return
+			return false
 		end
+		local changed = false
 		for cityID in pairs(map) do
 			if validCityIDSet == nil or validCityIDSet[cityID] ~= true then
 				map[cityID] = nil
+				changed = true
 			end
 		end
+		return changed
 	end
 
 	return {
@@ -144,6 +215,11 @@ function AutoBuildCore.CreateCityRegistry()
 		Toggle = toggle,
 		SetExpectedOrder = setExpectedOrder,
 		GetExpectedOrder = getExpectedOrder,
+		SetReplacingOrder = setReplacingOrder,
+		GetReplacingOrder = getReplacingOrder,
+		ClearReplacingOrder = clearReplacingOrder,
+		ExportEntries = exportEntries,
+		ImportEntries = importEntries,
 		PruneMissingCities = pruneMissingCities
 	}
 end

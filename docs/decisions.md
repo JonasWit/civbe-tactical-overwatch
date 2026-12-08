@@ -36,8 +36,18 @@
 ## ADR-005: Detect Manual City Production Overrides via `expectedOrder` State Without Modifying `ProductionPopup.lua`
 
 - **Problem:** When a player manually picks a Unit, Wonder, or different Building in a city with Auto-Build enabled, Auto-Build must immediately turn OFF. Overriding `ProductionPopup.lua` would add another VFS conflict surface.
-- **Decision:** Track `expectedOrder` per city in `AutoBuildCore` and compare it against live city production on `Events.SerialEventCityInfoDirty`, `GameEvents.PlayerDoTurn`, and `LuaEvents.AutoBuild_QueryCity`. Any non-IDLE production differing from `expectedOrder` immediately cancels Auto-Build.
+- **Decision:** Track `expectedOrder` (plus transient `replacingOrder` for async `Game.CityPushOrder` replacement of City Processes) per city in `AutoBuildCore` and compare it against live city production on `Events.SerialEventCityInfoDirty`, `GameEvents.PlayerDoTurn`, and `LuaEvents.AutoBuild_QueryCity`. Any non-IDLE production differing from `expectedOrder` (and `replacingOrder`) immediately cancels Auto-Build.
 - **Rejected alternatives:**
   - Overriding `ProductionPopup.lua` to emit a custom cancel event — rejected to avoid unnecessary VFS conflicts.
 - **Consequences:** Works across all manual production paths (ProductionPopup, queue edits, buying) with zero edits to `ProductionPopup.lua`.
+
+## ADR-006: Persist Tactical Modes in `.CivBESave` via `CvPlayer::ScriptData` with `[TOW_V1]` Block Isolation
+
+- **Problem:** Unit and city automation modes (`AutoHunt`, `SentryOverwatch`, `AutoBuild`) previously lived only in Lua session memory and were lost whenever a player saved and reloaded a `.CivBESave` file.
+- **Decision:** Introduce `TacticalStateStoreCore.lua` (pure deterministic ASCII serializer/deserializer with `[TOW_V1]...[/TOW_V1]` delimiter isolation) and `TacticalStateStore.lua` (VFS `import="1"`). Primary backend reads/writes `Players[playerID]:GetScriptData()` / `SetScriptData(str)` directly (preserving any unrelated text outside `[TOW_V1]...[/TOW_V1]`), with automatic fallback to `Modding.OpenSaveData()`. Every `SaveSection` re-reads live `ScriptData` before merging its own section so separate `InGameUIAddin` Lua contexts (`SentryOverwatch`, `AutoHunt`, `AutoBuild`) never overwrite each other.
+- **Rejected alternatives:**
+  - `Modding.OpenSaveData()` as the sole backend — rejected as primary because synchronous SQLite writes on every toggle add latency and may behave differently in non-modded local asset setups; kept as automatic fallback instead.
+  - Raw `SetScriptData` without delimiters — rejected because it would overwrite any scenario or third-party mod using `CvPlayer::ScriptData`.
+- **Consequences:** All active tactical modes survive quicksaves, autosaves, and manual saves while preserving `AffectsSavedGames = 0` (removing the mod never breaks `.CivBESave` loading).
+
 

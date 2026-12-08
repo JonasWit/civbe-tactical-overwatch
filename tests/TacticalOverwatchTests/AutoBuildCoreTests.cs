@@ -128,4 +128,59 @@ public sealed class AutoBuildCoreTests
         ");
         Assert.True(ok.Boolean);
     }
+
+    [Fact]
+    public void CanAutoReplaceOrderAllowsIdleAndProcessButProtectsInProgressBuildingsUnitsAndProjects()
+    {
+        var script = LoadCore();
+        var ok = script.DoString(@"
+            local idle = AutoBuildCore.CanAutoReplaceOrder({ kind = 'IDLE', id = -1 })
+            local proc = AutoBuildCore.CanAutoReplaceOrder({ kind = 'PROCESS', id = 0 })
+            local nilOrder = AutoBuildCore.CanAutoReplaceOrder(nil)
+            local bldg = AutoBuildCore.CanAutoReplaceOrder({ kind = 'BUILDING', id = 2 })
+            local unit = AutoBuildCore.CanAutoReplaceOrder({ kind = 'UNIT', id = 5 })
+            local proj = AutoBuildCore.CanAutoReplaceOrder({ kind = 'PROJECT', id = 1 })
+
+            return idle and proc and nilOrder and (not bldg) and (not unit) and (not proj)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void HasManualProductionOverrideIgnoresStaleReplacingOrderDuringAsyncCityPushOrderButCatchesThirdOrder()
+    {
+        var script = LoadCore();
+        var ok = script.DoString(@"
+            local expected = { kind = 'BUILDING', id = 2 }
+            local replacing = { kind = 'PROCESS', id = 0 }
+
+            local staleProcess = AutoBuildCore.HasManualProductionOverride(expected, { kind = 'PROCESS', id = 0 }, replacing)
+            local thirdOrder = AutoBuildCore.HasManualProductionOverride(expected, { kind = 'UNIT', id = 7 }, replacing)
+            local differentProcess = AutoBuildCore.HasManualProductionOverride(expected, { kind = 'PROCESS', id = 1 }, replacing)
+
+            return (not staleProcess) and thirdOrder and differentProcess
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void CityRegistryExportsAndImportsEntriesForPersistence()
+    {
+        var script = LoadCore();
+        var ok = script.DoString(@"
+            local reg1 = AutoBuildCore.CreateCityRegistry()
+            reg1.SetEnabled(0, 100, true, { kind = 'BUILDING', id = 9 })
+            reg1.SetEnabled(0, 200, true, { kind = 'PROCESS', id = 0 })
+            local exported = reg1.ExportEntries(0)
+
+            local reg2 = AutoBuildCore.CreateCityRegistry()
+            reg2.ImportEntries(0, exported)
+
+            local e1 = reg2.GetExpectedOrder(0, 100)
+            local e2 = reg2.GetExpectedOrder(0, 200)
+            return reg2.IsEnabled(0, 100) and e1.kind == 'BUILDING' and e1.id == 9
+                and reg2.IsEnabled(0, 200) and e2.kind == 'PROCESS' and e2.id == 0
+        ");
+        Assert.True(ok.Boolean);
+    }
 }

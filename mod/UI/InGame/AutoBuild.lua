@@ -4,9 +4,11 @@
 -- Purpose:
 --   Thin CivBE engine adapter for per-city Auto-Build Buildings.
 --   Automatically queues Advisor-recommended normal buildings first, then
---   falls back to the cheapest constructible normal building. Stops cleanly
---   when no normal buildings remain (staying enabled to resume on new techs)
---   and immediately cancels if the player manually selects different production.
+--   falls back to the cheapest constructible normal building. Replaces IDLE
+--   and City Process (Energy/Science/etc.) orders immediately when a normal
+--   building is available, lets in-progress Units/Wonders/Buildings finish
+--   first, cancels immediately on manual player override, and persists
+--   enabled cities across Save/Load via TacticalStateStore.
 --
 -- Inputs:
 --   CivBE globals: GameEvents, Events, LuaEvents, Players, Game, GameInfo,
@@ -14,13 +16,18 @@
 --
 -- Guarantees:
 --   - Single listener registration per Lua context.
---   - Re-entrancy guarded so our own Game.CityPushOrder never self-cancels.
+--   - Handles CivBE callable-table GameInfo.Buildings safely.
+--   - Re-entrancy and async CityPushOrder guarded so replacing a Process
+--     never self-cancels on the immediate CityView refresh.
 --   - Calls Game.SetAdvisorRecommenderCity(city) before querying advisors.
 --   - Never queues World Wonders, National Wonders, Units, or Projects.
 -------------------------------------------------------------------------------
 
 if AutoBuildCore == nil and type(include) == "function" then
 	include("AutoBuildCore")
+end
+if TacticalStateStore == nil and type(include) == "function" then
+	pcall(include, "TacticalStateStore")
 end
 
 if g_AutoBuildRegistered then
@@ -30,6 +37,18 @@ g_AutoBuildRegistered = true
 
 local g_registry = AutoBuildCore.CreateCityRegistry()
 local g_isAssigningOrder = false
+local g_hydratedPlayers = {}
+
+local function isCallable(value)
+	if type(value) == "function" then
+		return true
+	end
+	if type(value) == "table" then
+		local mt = getmetatable(value)
+		return mt ~= nil and type(mt.__call) == "function"
+	end
+	return false
+end
 
 local function isCityEligible(city)
 	if city == nil then
@@ -48,6 +67,53 @@ local function isCityEligible(city)
 		return false
 	end
 	return true
+end
+
+local function persistPlayerState(playerID)
+	if TacticalStateStore == nil or type(TacticalStateStore.SaveSection) ~= "function" then
+		return
+	end
+	TacticalStateStore.SaveSection(playerID, "AB", g_registry.ExportEntries(playerID))
+end
+
+local function ensureHydrated(playerID)
+	if playerID == nil or g_hydratedPlayers[playerID] then
+		return
+	end
+	if Players == nil or Players[playerID] == nil then
+		return
+	end
+	g_hydratedPlayers[playerID] = true
+
+	if TacticalStateStore == nil or type(TacticalStateStore.LoadSection) ~= "function" then
+		return
+	end
+	local saved = TacticalStateStore.LoadSection(playerID, "AB")
+	if type(saved) ~= "table" or next(saved) == nil then
+		return
+	end
+
+	local player = Players[playerID]
+	local pruned = {}
+	local restoredCount = 0
+	local droppedCount = 0
+	for cityID, entry in pairs(saved) do
+		local city = (type(player.GetCityByID) == "function") and player:GetCityByID(cityID) or nil
+		if city ~= nil and isCityEligible(city) then
+			pruned[cityID] = entry
+			restoredCount = restoredCount + 1
+		else
+			droppedCount = droppedCount + 1
+		end
+	end
+
+	g_registry.ImportEntries(playerID, pruned)
+	if droppedCount > 0 then
+		persistPlayerState(playerID)
+	end
+	if restoredCount > 0 then
+		print(string.format("[AutoBuild] Restored %d cities for player=%d (pruned=%d)", restoredCount, playerID, droppedCount))
+	end
 end
 
 local function readCurrentProductionOrder(city)
@@ -88,13 +154,24 @@ local function syncManualOverrideForCity(playerID, city)
 	end
 	if not isCityEligible(city) then
 		g_registry.SetEnabled(playerID, cityID, false)
+		persistPlayerState(playerID)
 		return true
 	end
 
 	local expected = g_registry.GetExpectedOrder(playerID, cityID)
+	local replacing = g_registry.GetReplacingOrder(playerID, cityID)
 	local current = readCurrentProductionOrder(city)
-	if AutoBuildCore.HasManualProductionOverride(expected, current) then
+
+	-- Clear the async CityPushOrder grace window once the engine applies our order or becomes idle.
+	if replacing ~= nil and (current.kind == "IDLE"
+		or (expected ~= nil and current.kind == expected.kind and (current.id or -1) == (expected.id or -1))) then
+		g_registry.ClearReplacingOrder(playerID, cityID)
+		replacing = nil
+	end
+
+	if AutoBuildCore.HasManualProductionOverride(expected, current, replacing) then
 		g_registry.SetEnabled(playerID, cityID, false)
+		persistPlayerState(playerID)
 		print(string.format("[AutoBuild] Cancelled by manual production choice: city=%s(id=%d) new=%s(%d)",
 			tostring(city:GetName()), cityID, tostring(current.kind), current.id or -1))
 		return true
@@ -118,7 +195,7 @@ local function countBuildingAdvisorRecommendations(buildingID)
 end
 
 local function collectBuildingCandidates(city)
-	if GameInfo == nil or type(GameInfo.Buildings) ~= "function" or GameInfo.BuildingClasses == nil then
+	if GameInfo == nil or not isCallable(GameInfo.Buildings) or GameInfo.BuildingClasses == nil then
 		return {}
 	end
 	if Game ~= nil and type(Game.SetAdvisorRecommenderCity) == "function" then
@@ -126,74 +203,100 @@ local function collectBuildingCandidates(city)
 	end
 
 	local candidates = {}
-	for building in GameInfo.Buildings() do
-		local bID = building.ID
-		local classInfo = GameInfo.BuildingClasses[building.BuildingClass]
-		local isNormal = AutoBuildCore.IsNormalBuildingClass(classInfo)
-		if isNormal then
-			local okCan, canConstruct = pcall(function() return city:CanConstruct(bID) end)
-			if okCan and canConstruct == true then
-				local cost = building.Cost or 999999
-				if type(city.GetBuildingProductionNeeded) == "function" then
-					local okCost, needed = pcall(function() return city:GetBuildingProductionNeeded(bID) end)
-					if okCost and type(needed) == "number" and needed > 0 then
-						cost = needed
+	local okIter, iterErr = pcall(function()
+		for building in GameInfo.Buildings() do
+			local bID = building.ID
+			local classInfo = GameInfo.BuildingClasses[building.BuildingClass]
+			local isNormal = AutoBuildCore.IsNormalBuildingClass(classInfo)
+			if isNormal then
+				local okCan, canConstruct = pcall(function() return city:CanConstruct(bID) end)
+				if okCan and canConstruct == true then
+					local cost = building.Cost or 999999
+					if type(city.GetBuildingProductionNeeded) == "function" then
+						local okCost, needed = pcall(function() return city:GetBuildingProductionNeeded(bID) end)
+						if okCost and type(needed) == "number" and needed > 0 then
+							cost = needed
+						end
 					end
+					table.insert(candidates, {
+						buildingID = bID,
+						buildingType = building.Type,
+						cost = cost,
+						advisorCount = countBuildingAdvisorRecommendations(bID),
+						canConstruct = true,
+						isNormalBuilding = true
+					})
 				end
-				table.insert(candidates, {
-					buildingID = bID,
-					buildingType = building.Type,
-					cost = cost,
-					advisorCount = countBuildingAdvisorRecommendations(bID),
-					canConstruct = true,
-					isNormalBuilding = true
-				})
 			end
 		end
+	end)
+	if not okIter then
+		print("[AutoBuild] Buildings iteration error: " .. tostring(iterErr))
 	end
 	return candidates
 end
 
-local function assignNextBuildingForCity(playerID, city, allowReplaceCurrent)
+local function assignNextBuildingForCity(playerID, city, isInitialToggle)
 	if city == nil or not isCityEligible(city) then
 		return false
 	end
 	local cityID = city:GetID()
 	local current = readCurrentProductionOrder(city)
-	if not allowReplaceCurrent and current.kind ~= "IDLE" then
+	if not AutoBuildCore.CanAutoReplaceOrder(current) then
+		if isInitialToggle then
+			g_registry.ClearReplacingOrder(playerID, cityID)
+			g_registry.SetExpectedOrder(playerID, cityID, current)
+			persistPlayerState(playerID)
+			print(string.format("[AutoBuild] City=%s(id=%d) keeping in-progress %s(%d); will auto-build when finished",
+				tostring(city:GetName()), cityID, tostring(current.kind), current.id or -1))
+		end
 		return false
 	end
 
 	local candidates = collectBuildingCandidates(city)
 	local chosen = AutoBuildCore.SelectNextBuilding(candidates)
 	if chosen == nil then
-		if current.kind == "IDLE" then
-			g_registry.SetExpectedOrder(playerID, cityID, { kind = "IDLE", id = -1 })
-		else
-			g_registry.SetExpectedOrder(playerID, cityID, current)
+		g_registry.ClearReplacingOrder(playerID, cityID)
+		g_registry.SetExpectedOrder(playerID, cityID, current)
+		persistPlayerState(playerID)
+		if isInitialToggle then
+			print(string.format("[AutoBuild] City=%s(id=%d) no constructible normal buildings available; waiting for new tech",
+				tostring(city:GetName()), cityID))
 		end
 		return false
 	end
 
 	if Game ~= nil and type(Game.CityPushOrder) == "function" and OrderTypes ~= nil and OrderTypes.ORDER_CONSTRUCT ~= nil then
+		if current.kind == "PROCESS" then
+			g_registry.SetReplacingOrder(playerID, cityID, current)
+		else
+			g_registry.ClearReplacingOrder(playerID, cityID)
+		end
+		g_registry.SetExpectedOrder(playerID, cityID, { kind = "BUILDING", id = chosen.buildingID })
+
 		g_isAssigningOrder = true
 		local ok, err = pcall(function()
 			Game.CityPushOrder(city, OrderTypes.ORDER_CONSTRUCT, chosen.buildingID, false, true, true)
 		end)
 		g_isAssigningOrder = false
 		if not ok then
+			g_registry.ClearReplacingOrder(playerID, cityID)
+			g_registry.SetExpectedOrder(playerID, cityID, current)
 			print("[AutoBuild] CityPushOrder error: " .. tostring(err))
 			return false
 		end
-		g_registry.SetExpectedOrder(playerID, cityID, { kind = "BUILDING", id = chosen.buildingID })
-		print(string.format("[AutoBuild] City=%s(id=%d) queued=%s(id=%d) cost=%d advisors=%d",
-			tostring(city:GetName()), cityID, tostring(chosen.buildingType), chosen.buildingID, chosen.cost, chosen.advisorCount))
+
+		persistPlayerState(playerID)
+		print(string.format("[AutoBuild] City=%s(id=%d) queued=%s(id=%d) cost=%d advisors=%d replaced=%s",
+			tostring(city:GetName()), cityID, tostring(chosen.buildingType), chosen.buildingID,
+			chosen.cost, chosen.advisorCount, tostring(current.kind)))
 		return true
 	end
 	return false
 end
 
 local function processPlayerCities(playerID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil or not player:IsAlive() then
 		return
@@ -209,14 +312,18 @@ local function processPlayerCities(playerID)
 			end
 		end
 	end
-	g_registry.PruneMissingCities(playerID, validIDs)
+	if g_registry.PruneMissingCities(playerID, validIDs) then
+		persistPlayerState(playerID)
+	end
 end
 
 local function OnToggleCity(playerID, cityID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local city = (player ~= nil and type(player.GetCityByID) == "function") and player:GetCityByID(cityID) or nil
 	if city == nil or not isCityEligible(city) then
 		g_registry.SetEnabled(playerID, cityID, false)
+		persistPlayerState(playerID)
 		return
 	end
 
@@ -225,6 +332,8 @@ local function OnToggleCity(playerID, cityID)
 		nowEnabled and "ENABLED" or "DISABLED", playerID, tostring(city:GetName()), cityID))
 	if nowEnabled then
 		assignNextBuildingForCity(playerID, city, true)
+	else
+		persistPlayerState(playerID)
 	end
 end
 
@@ -232,6 +341,7 @@ local function OnQueryCity(playerID, cityID, outBox)
 	if outBox == nil then
 		return
 	end
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local city = (player ~= nil and type(player.GetCityByID) == "function") and player:GetCityByID(cityID) or nil
 	if city == nil or not isCityEligible(city) then
@@ -262,6 +372,7 @@ local function OnCityInfoDirty()
 		return
 	end
 	local playerID = Game.GetActivePlayer()
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil or not player:IsAlive() then
 		return
@@ -270,6 +381,12 @@ local function OnCityInfoDirty()
 		if g_registry.IsEnabled(playerID, city:GetID()) then
 			syncManualOverrideForCity(playerID, city)
 		end
+	end
+end
+
+local function OnLoadScreenClose()
+	if Game ~= nil then
+		ensureHydrated(Game.GetActivePlayer())
 	end
 end
 
@@ -282,6 +399,9 @@ end
 if Events ~= nil and Events.SerialEventCityInfoDirty ~= nil then
 	Events.SerialEventCityInfoDirty.Add(OnCityInfoDirty)
 end
+if Events ~= nil and Events.LoadScreenClose ~= nil then
+	Events.LoadScreenClose.Add(OnLoadScreenClose)
+end
 if LuaEvents ~= nil then
 	if LuaEvents.AutoBuild_ToggleCity ~= nil then
 		LuaEvents.AutoBuild_ToggleCity.Add(OnToggleCity)
@@ -290,4 +410,7 @@ if LuaEvents ~= nil then
 		LuaEvents.AutoBuild_QueryCity.Add(OnQueryCity)
 	end
 end
-print("[AutoBuild] Loaded and registered (Advisor -> Cheapest Normal Building).")
+if Game ~= nil and Players ~= nil then
+	pcall(function() ensureHydrated(Game.GetActivePlayer()) end)
+end
+print("[AutoBuild] Loaded and registered (Advisor -> Cheapest Normal Building + Persistence).")

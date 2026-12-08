@@ -25,6 +25,9 @@
 if SentryOverwatchCore == nil and type(include) == "function" then
 	include("SentryOverwatchCore")
 end
+if TacticalStateStore == nil and type(include) == "function" then
+	pcall(include, "TacticalStateStore")
+end
 
 if g_SentryOverwatchRegistered then
 	return
@@ -41,6 +44,25 @@ local g_persistentSentries = SentryOverwatchCore.CreatePersistentSentryRegistry(
 local g_airOverwatchRegistry = SentryOverwatchCore.CreatePersistentSentryRegistry()
 local g_orbitalOverwatchRegistry = SentryOverwatchCore.CreatePersistentSentryRegistry()
 local g_isResolvingOverwatch = false
+local g_hydratedPlayers = {}
+
+local function persistLandSentries(playerID)
+	if TacticalStateStore ~= nil and type(TacticalStateStore.SaveSection) == "function" then
+		TacticalStateStore.SaveSection(playerID, "SL", g_persistentSentries.ExportEntries(playerID))
+	end
+end
+
+local function persistAirOverwatch(playerID)
+	if TacticalStateStore ~= nil and type(TacticalStateStore.SaveSection) == "function" then
+		TacticalStateStore.SaveSection(playerID, "SA", g_airOverwatchRegistry.ExportEntries(playerID))
+	end
+end
+
+local function persistOrbitalOverwatch(playerID)
+	if TacticalStateStore ~= nil and type(TacticalStateStore.SaveSection) == "function" then
+		TacticalStateStore.SaveSection(playerID, "SO", g_orbitalOverwatchRegistry.ExportEntries(playerID))
+	end
+end
 
 local function isOrbitalUnit(unit)
 	if type(unit.IsOrbitalUnit) == "function" and unit:IsOrbitalUnit() then
@@ -380,7 +402,9 @@ local function processOverwatchForOwner(ownerID, movingPlayerID, movingTeamID, m
 		else
 			local snap = readDefenderSnapshot(ownerID, movingPlayerID, defender, plotX, plotY, true)
 			if SentryOverwatchCore.IsEligibleDefender(snap, g_turnTracker) then
+				local wasReg = g_persistentSentries.IsRegisteredAt(ownerID, defender:GetID(), defender:GetX(), defender:GetY())
 				g_persistentSentries.Register(ownerID, defender:GetID(), defender:GetX(), defender:GetY())
+				if not wasReg then persistLandSentries(ownerID) end
 				executeOverwatchShot(ownerID, defender, movingUnit, plot, plotX, plotY, "OVERWATCH")
 			end
 		end
@@ -391,6 +415,7 @@ local function updateRegistriesOnUnitMove(movingPlayerID, movingUnitID, movingUn
 	if g_persistentSentries.IsRegistered(movingPlayerID, movingUnitID)
 		and not g_persistentSentries.IsRegisteredAt(movingPlayerID, movingUnitID, plotX, plotY) then
 		g_persistentSentries.Unregister(movingPlayerID, movingUnitID)
+		persistLandSentries(movingPlayerID)
 	end
 
 	local airEntry = g_airOverwatchRegistry.GetEntry(movingPlayerID, movingUnitID)
@@ -399,8 +424,10 @@ local function updateRegistriesOnUnitMove(movingPlayerID, movingUnitID, movingUn
 		local decision = SentryOverwatchCore.ShouldKeepAirOverwatchAfterMove(airEntry, plotX, plotY, currentTransportID)
 		if decision == "UPDATE_CARRIER_POS" then
 			g_airOverwatchRegistry.UpdatePosition(movingPlayerID, movingUnitID, plotX, plotY)
+			persistAirOverwatch(movingPlayerID)
 		elseif decision == "CANCEL_REBASE" then
 			g_airOverwatchRegistry.Unregister(movingPlayerID, movingUnitID)
+			persistAirOverwatch(movingPlayerID)
 		end
 	end
 end
@@ -439,24 +466,109 @@ local function handleUnitSetXY(movingPlayerID, movingUnitID, plotX, plotY)
 	end
 end
 
+local function ensureHydrated(playerID)
+	if playerID == nil or g_hydratedPlayers[playerID] then
+		return
+	end
+	if Players == nil or Players[playerID] == nil then
+		return
+	end
+	local player = Players[playerID]
+	if player:IsAlien() then
+		g_hydratedPlayers[playerID] = true
+		return
+	end
+	g_hydratedPlayers[playerID] = true
+
+	if TacticalStateStore == nil or type(TacticalStateStore.LoadSection) ~= "function" then
+		return
+	end
+
+	local restoredLand, restoredAir, restoredOrbital = 0, 0, 0
+	local droppedLand, droppedAir, droppedOrbital = 0, 0, 0
+
+	local savedSL = TacticalStateStore.LoadSection(playerID, "SL")
+	if type(savedSL) == "table" and next(savedSL) ~= nil then
+		local validSL = {}
+		for uid, entry in pairs(savedSL) do
+			local u = (type(player.GetUnitByID) == "function") and player:GetUnitByID(uid) or nil
+			if u ~= nil and isUnitAlive(u) and not isAirUnit(u) and not isOrbitalUnit(u) then
+				validSL[uid] = { x = u:GetX(), y = u:GetY(), transportID = -1 }
+				restoredLand = restoredLand + 1
+			else
+				droppedLand = droppedLand + 1
+			end
+		end
+		g_persistentSentries.ImportEntries(playerID, validSL)
+		if droppedLand > 0 then persistLandSentries(playerID) end
+	end
+
+	local savedSA = TacticalStateStore.LoadSection(playerID, "SA")
+	if type(savedSA) == "table" and next(savedSA) ~= nil then
+		local validSA = {}
+		for uid, entry in pairs(savedSA) do
+			local u = (type(player.GetUnitByID) == "function") and player:GetUnitByID(uid) or nil
+			if u ~= nil and isUnitAlive(u) and isAirUnit(u) then
+				validSA[uid] = { x = u:GetX(), y = u:GetY(), transportID = getTransportUnitID(u) }
+				restoredAir = restoredAir + 1
+			else
+				droppedAir = droppedAir + 1
+			end
+		end
+		g_airOverwatchRegistry.ImportEntries(playerID, validSA)
+		if droppedAir > 0 then persistAirOverwatch(playerID) end
+	end
+
+	local savedSO = TacticalStateStore.LoadSection(playerID, "SO")
+	if type(savedSO) == "table" and next(savedSO) ~= nil then
+		local validSO = {}
+		for uid, entry in pairs(savedSO) do
+			local u = (type(player.GetUnitByID) == "function") and player:GetUnitByID(uid) or nil
+			if u ~= nil and isUnitAlive(u) and isAttackingOrbitalUnit(u) then
+				validSO[uid] = { x = u:GetX(), y = u:GetY(), transportID = -1 }
+				restoredOrbital = restoredOrbital + 1
+			else
+				droppedOrbital = droppedOrbital + 1
+			end
+		end
+		g_orbitalOverwatchRegistry.ImportEntries(playerID, validSO)
+		if droppedOrbital > 0 then persistOrbitalOverwatch(playerID) end
+	end
+
+	local totalRestored = restoredLand + restoredAir + restoredOrbital
+	if totalRestored > 0 then
+		print(string.format("[SentryOverwatch] Restored player=%d sentries: land=%d air=%d orbital=%d",
+			playerID, restoredLand, restoredAir, restoredOrbital))
+		if Events ~= nil and Events.SerialEventUnitInfoDirty ~= nil and type(Events.SerialEventUnitInfoDirty.Fire) == "function" then
+			pcall(function() Events.SerialEventUnitInfoDirty.Fire() end)
+		end
+	end
+end
+
 local function restorePersistentUnitsForPlayer(playerID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil or not player:IsAlive() or player:IsAlien() or MissionTypes == nil then
 		return
 	end
 
+	local landChanged, airChanged, orbitalChanged = false, false, false
 	for unit in player:Units() do
 		local unitID = unit:GetID()
 		local ux, uy = unit:GetX(), unit:GetY()
 
 		-- Capture any existing Alert sentries (e.g. immediately after loading a save).
 		if not isAirUnit(unit) and isUnitAlive(unit) and unit:GetActivityType() == ActivityTypes.ACTIVITY_SENTRY then
+			if not g_persistentSentries.IsRegisteredAt(playerID, unitID, ux, uy) then
+				landChanged = true
+			end
 			g_persistentSentries.Register(playerID, unitID, ux, uy)
 		end
 
 		if g_persistentSentries.IsRegistered(playerID, unitID) then
 			if not isUnitAlive(unit) or not g_persistentSentries.IsRegisteredAt(playerID, unitID, ux, uy) then
 				g_persistentSentries.Unregister(playerID, unitID)
+				landChanged = true
 			elseif unit:GetActivityType() == ActivityTypes.ACTIVITY_AWAKE and unit:GetMoves() > 0 and MissionTypes.MISSION_ALERT ~= nil then
 				pcall(function() unit:PushMission(MissionTypes.MISSION_ALERT) end)
 			end
@@ -465,6 +577,7 @@ local function restorePersistentUnitsForPlayer(playerID)
 		if g_airOverwatchRegistry.IsRegistered(playerID, unitID) then
 			if not isUnitAlive(unit) or not isAirUnit(unit) or not g_airOverwatchRegistry.IsRegisteredAt(playerID, unitID, ux, uy) then
 				g_airOverwatchRegistry.Unregister(playerID, unitID)
+				airChanged = true
 			else
 				putOverwatchUnitToSleep(unit)
 			end
@@ -473,11 +586,16 @@ local function restorePersistentUnitsForPlayer(playerID)
 		if g_orbitalOverwatchRegistry.IsRegistered(playerID, unitID) then
 			if not isUnitAlive(unit) or not isAttackingOrbitalUnit(unit) or not g_orbitalOverwatchRegistry.IsRegisteredAt(playerID, unitID, ux, uy) then
 				g_orbitalOverwatchRegistry.Unregister(playerID, unitID)
+				orbitalChanged = true
 			else
 				putOverwatchUnitToSleep(unit)
 			end
 		end
 	end
+
+	if landChanged then persistLandSentries(playerID) end
+	if airChanged then persistAirOverwatch(playerID) end
+	if orbitalChanged then persistOrbitalOverwatch(playerID) end
 end
 
 local function collectPlotTargetsForDefender(ownerID, ownerTeamID, ownerTeam, defender, plot, dist, isAir, candidates)
@@ -621,6 +739,7 @@ local function handleActivePlayerTurnEnd()
 		return
 	end
 	local ownerID = Game.GetActivePlayer()
+	ensureHydrated(ownerID)
 	local ownerPlayer = Players[ownerID]
 	if ownerPlayer == nil or not ownerPlayer:IsAlive() or ownerPlayer:IsAlien() then
 		return
@@ -638,9 +757,13 @@ local function handleActivePlayerTurnEnd()
 			handleLandUnitTurnEnd(ownerID, ownerTeamID, ownerTeam, unit)
 		end
 	end
+	persistLandSentries(ownerID)
+	persistAirOverwatch(ownerID)
+	persistOrbitalOverwatch(ownerID)
 end
 
 local function OnToggleAirUnit(playerID, unitID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil then
 		return
@@ -648,6 +771,7 @@ local function OnToggleAirUnit(playerID, unitID)
 	local unit = player:GetUnitByID(unitID)
 	if unit == nil or not isUnitAlive(unit) or not isAirUnit(unit) then
 		g_airOverwatchRegistry.Unregister(playerID, unitID)
+		persistAirOverwatch(playerID)
 		return
 	end
 
@@ -662,6 +786,7 @@ local function OnToggleAirUnit(playerID, unitID)
 		nowEnabled = true
 		putOverwatchUnitToSleep(unit)
 	end
+	persistAirOverwatch(playerID)
 
 	if LuaEvents ~= nil and LuaEvents.SentryOverwatch_AirStateChanged ~= nil then
 		LuaEvents.SentryOverwatch_AirStateChanged(playerID, unitID, nowEnabled)
@@ -674,6 +799,7 @@ local function OnQueryAirUnit(playerID, unitID, outBox)
 	if outBox == nil then
 		return
 	end
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local unit = (player ~= nil) and player:GetUnitByID(unitID) or nil
 	if unit == nil or not isUnitAlive(unit) or not isAirUnit(unit) then
@@ -684,6 +810,7 @@ local function OnQueryAirUnit(playerID, unitID, outBox)
 end
 
 local function OnToggleOrbitalUnit(playerID, unitID)
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	if player == nil then
 		return
@@ -691,6 +818,7 @@ local function OnToggleOrbitalUnit(playerID, unitID)
 	local unit = player:GetUnitByID(unitID)
 	if unit == nil or not isUnitAlive(unit) or not isAttackingOrbitalUnit(unit) then
 		g_orbitalOverwatchRegistry.Unregister(playerID, unitID)
+		persistOrbitalOverwatch(playerID)
 		return
 	end
 
@@ -704,6 +832,7 @@ local function OnToggleOrbitalUnit(playerID, unitID)
 		nowEnabled = true
 		putOverwatchUnitToSleep(unit)
 	end
+	persistOrbitalOverwatch(playerID)
 
 	print(string.format("[SentryOverwatch] Orbital Overwatch %s for player=%d unit=%d at (%d,%d)",
 		nowEnabled and "ENABLED" or "DISABLED", playerID, unitID, ux, uy))
@@ -713,6 +842,7 @@ local function OnQueryOrbitalUnit(playerID, unitID, outBox)
 	if outBox == nil then
 		return
 	end
+	ensureHydrated(playerID)
 	local player = Players[playerID]
 	local unit = (player ~= nil) and player:GetUnitByID(unitID) or nil
 	if unit == nil or not isUnitAlive(unit) or not isAttackingOrbitalUnit(unit) then
@@ -720,6 +850,12 @@ local function OnQueryOrbitalUnit(playerID, unitID, outBox)
 		return
 	end
 	outBox.enabled = g_orbitalOverwatchRegistry.IsRegisteredAt(playerID, unitID, unit:GetX(), unit:GetY())
+end
+
+local function OnLoadScreenClose()
+	if Game ~= nil then
+		ensureHydrated(Game.GetActivePlayer())
+	end
 end
 
 local function OnUnitSetXY(movingPlayerID, movingUnitID, plotX, plotY)
@@ -773,6 +909,9 @@ end
 if Events ~= nil and Events.ActivePlayerTurnEnd ~= nil then
 	Events.ActivePlayerTurnEnd.Add(OnActivePlayerTurnEnd)
 end
+if Events ~= nil and Events.LoadScreenClose ~= nil then
+	Events.LoadScreenClose.Add(OnLoadScreenClose)
+end
 if LuaEvents ~= nil then
 	if LuaEvents.SentryOverwatch_ToggleAirUnit ~= nil then
 		LuaEvents.SentryOverwatch_ToggleAirUnit.Add(OnToggleAirUnit)
@@ -787,4 +926,7 @@ if LuaEvents ~= nil then
 		LuaEvents.SentryOverwatch_QueryOrbitalUnit.Add(OnQueryOrbitalUnit)
 	end
 end
-print("[SentryOverwatch] Loaded and registered (Land/Naval + Air + Orbital Overwatch Model A).")
+if Game ~= nil and Players ~= nil then
+	pcall(function() ensureHydrated(Game.GetActivePlayer()) end)
+end
+print("[SentryOverwatch] Loaded and registered (Land/Naval + Air + Orbital Overwatch Model A + Persistence).")

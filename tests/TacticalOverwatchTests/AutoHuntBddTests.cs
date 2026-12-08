@@ -40,18 +40,23 @@ public sealed class AutoHuntBddTests
             DOMAIN_HOVER = 4
         }
         GameDefines = { MAX_MAJOR_CIVS = 8, MOVE_DENOMINATOR = 60 }
+        local techsList = {
+            { ID = 1, Type = 'TECH_PLANETARY_SURVEY', AllowsEmbarking = true }
+        }
+        local techsTable = {}
+        for _, t in ipairs(techsList) do techsTable[t.ID] = t end
+        setmetatable(techsTable, {
+            __call = function()
+                local i = 0
+                return function() i = i + 1; return techsList[i] end
+            end
+        })
         GameInfo = {
             Improvements = {
                 [10] = { Type = 'IMPROVEMENT_ALIEN_NEST', AlienNest = true },
                 [11] = { Type = 'IMPROVEMENT_ALIEN_NEST_OCEAN', AlienNest = true, Water = true }
             },
-            Technologies = function()
-                local list = {
-                    { ID = 1, Type = 'TECH_PLANETARY_SURVEY', AllowsEmbarking = true }
-                }
-                local i = 0
-                return function() i = i + 1; return list[i] end
-            end
+            Technologies = techsTable
         }
 
         local function makeEvent()
@@ -980,6 +985,31 @@ public sealed class AutoHuntBddTests
                 and (not nestPlot:HasAlienNest())
                 and (sub.x == 18 and sub.y == 11)
                 and (sub.moves == 0)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenLandUnitWithEmbarkingTechAndCallableTableGameInfoTechnologies_WhenAlienNestAcrossWater_ThenLandUnitEmbarksAcrossWater()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            MakeTeam(0, {}, {}, { [1] = true }) -- TECH_PLANETARY_SURVEY (ID=1) unlocked
+            local city = MakeCity({ id = 1, x = 0, y = 0, coastal = true })
+            MakePlot({ x = 0, y = 0, owner = 0, area = 1, city = city })
+            MakePlot({ x = 1, y = 0, area = 1 })
+            MakePlot({ x = 2, y = 0, water = true, area = 2 })
+            MakePlot({ x = 3, y = 0, area = 3, improvement = 10 })
+
+            local marine = MakeUnit({
+                id = 5001, owner = 0, team = 0, x = 1, y = 0,
+                domain = DomainTypes.DOMAIN_LAND, ranged = false,
+                moves = 120, maxMoves = 120, moveCostPerTile = 60
+            })
+            MakePlayer({ id = 0, team = 0, units = { marine }, cities = { city } })
+
+            LuaEvents.AutoHunt_ToggleMode(0, 5001, 'HUNT_ALIENS')
+            return (marine.x >= 2)
         ");
         Assert.True(ok.Boolean);
     }
