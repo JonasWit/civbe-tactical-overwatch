@@ -19,6 +19,7 @@ public sealed class AutoHuntBddTests
             MISSION_HEAL = 3,
             MISSION_SKIP = 4,
             MISSION_SET_UP_FOR_RANGED_ATTACK = 5,
+            MISSION_PILLAGE = 6,
             MISSION_ALERT = 10,
             MISSION_RANGE_ATTACK = 20
         }
@@ -126,6 +127,10 @@ public sealed class AutoHuntBddTests
                 IsWater = function(self) return self.water end,
                 IsImpassable = function(self) return self.impassable end,
                 GetImprovementType = function(self) return self.improvement end,
+                HasAlienNest = function(self)
+                    local imp = GameInfo.Improvements[self.improvement]
+                    return imp ~= nil and (imp.AlienNest == true or imp.AlienNest == 1)
+                end,
                 GetArea = function(self) return self.area end,
                 IsRevealed = function(self, teamID) return self.revealed[teamID] == true end,
                 IsVisible = function(self, teamID) return self.visible[teamID] == true end,
@@ -279,6 +284,12 @@ public sealed class AutoHuntBddTests
                     elseif missionType == MissionTypes.MISSION_SET_UP_FOR_RANGED_ATTACK then
                         if self.mustSetUp and not self.isSetUp and self.moves > 0 then
                             self.isSetUp = true
+                            self.moves = math.max(0, self.moves - 60)
+                        end
+                    elseif missionType == MissionTypes.MISSION_PILLAGE then
+                        local curPlot = self:GetPlot()
+                        if curPlot ~= nil and curPlot:HasAlienNest() and self.moves > 0 then
+                            curPlot.improvement = -1
                             self.moves = math.max(0, self.moves - 60)
                         end
                     elseif missionType == MissionTypes.MISSION_HEAL then
@@ -897,6 +908,78 @@ public sealed class AutoHuntBddTests
             LuaEvents.AutoHunt_ToggleMode(0, 906, 'HUNT_ALIENS')
 
             return (marine.finishMovesCalls == 1) and (marine.moves == 0)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenSubmarineEnteringOceanAlienNestInRisingTide_WhenMovesRemain_ThenItMovesOntoNestAndExecutesMissionPillageInSameTurn()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            MakeTeam(0, {})
+            local city = MakeCity({ id = 1, x = 0, y = 0, coastal = true })
+            MakePlot({ x = 0, y = 0, owner = 0, city = city })
+            MakePlot({ x = 16, y = 10, water = true })
+            local nestPlot = MakePlot({ x = 17, y = 11, water = true, improvement = 11 }) -- IMPROVEMENT_ALIEN_NEST_OCEAN
+
+            local sub = MakeUnit({
+                id = 245772, owner = 0, team = 0, x = 16, y = 10,
+                domain = DomainTypes.DOMAIN_SEA, ranged = true, range = 2,
+                moves = 120, maxMoves = 120, moveCostPerTile = 60
+            })
+            MakePlayer({ id = 0, team = 0, units = { sub }, cities = { city } })
+
+            LuaEvents.AutoHunt_ToggleMode(0, 245772, 'HUNT_ALIENS')
+
+            -- Must enter (17,11) (120->60) AND immediately call MISSION_PILLAGE (60->0) destroying the nest!
+            local pillaged = false
+            for _, call in ipairs(sub.pushMissionCalls) do
+                if call.mission == MissionTypes.MISSION_PILLAGE then pillaged = true end
+            end
+
+            return (sub.x == 17 and sub.y == 11)
+                and pillaged
+                and (not nestPlot:HasAlienNest())
+                and (sub.moves == 0)
+        ");
+        Assert.True(ok.Boolean);
+    }
+
+    [Fact]
+    public void GivenSubmarineEndingTurnOnOceanAlienNestWithZeroMovesLeft_WhenNextTurnBegins_ThenItPillagesNestFirstAndThenContinuesMoving()
+    {
+        var script = CreateHarness();
+        var ok = script.DoString(@"
+            MakeTeam(0, {})
+            local city = MakeCity({ id = 1, x = 0, y = 0, coastal = true })
+            MakePlot({ x = 0, y = 0, owner = 0, city = city })
+            MakePlot({ x = 15, y = 11, water = true })
+            MakePlot({ x = 16, y = 11, water = true })
+            local nestPlot = MakePlot({ x = 17, y = 11, water = true, improvement = 11 }) -- ocean nest 2 tiles away
+            MakePlot({ x = 18, y = 11, water = true })
+            MakePlot({ x = 19, y = 11, water = true, revealed = {} }) -- fog frontier past the nest
+
+            local sub = MakeUnit({
+                id = 245773, owner = 0, team = 0, x = 15, y = 11,
+                domain = DomainTypes.DOMAIN_SEA, ranged = true, range = 2,
+                moves = 120, maxMoves = 120, moveCostPerTile = 60
+            })
+            MakePlayer({ id = 0, team = 0, units = { sub }, cities = { city } })
+
+            -- Turn 1: moves 2 tiles onto (17,11) spending all 120 moves -> nest still intact!
+            LuaEvents.AutoHunt_ToggleMode(0, 245773, 'HUNT_ALIENS')
+            local arrivedWithNestIntact = (sub.x == 17 and sub.y == 11) and nestPlot:HasAlienNest() and (sub.moves == 0)
+
+            -- Turn 2: PlayerDoTurn -> sub MUST pillage (17,11) (120->60) AND then advance to (18,11) (60->0) without ping-ponging!
+            sub.moves = 120
+            sub.activity = ActivityTypes.ACTIVITY_AWAKE
+            GameEvents.PlayerDoTurn.Fire(0)
+
+            return arrivedWithNestIntact
+                and (not nestPlot:HasAlienNest())
+                and (sub.x == 18 and sub.y == 11)
+                and (sub.moves == 0)
         ");
         Assert.True(ok.Boolean);
     }

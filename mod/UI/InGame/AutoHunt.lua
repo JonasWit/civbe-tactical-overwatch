@@ -73,7 +73,16 @@ local function isEligibleCombatUnit(unit)
 end
 
 local function isAlienNestPlot(plot)
-	if plot == nil or GameInfo == nil or GameInfo.Improvements == nil then
+	if plot == nil then
+		return false
+	end
+	if type(plot.HasAlienNest) == "function" then
+		local ok, val = pcall(function() return plot:HasAlienNest() end)
+		if ok and val == true then
+			return true
+		end
+	end
+	if GameInfo == nil or GameInfo.Improvements == nil then
 		return false
 	end
 	local impID = plot:GetImprovementType()
@@ -434,6 +443,7 @@ local function executeActionForUnit(ownerID, player, unit, mode)
 			myHP = unit:GetCurrHitPoints(),
 			maxMoves = maxMoveSteps,
 			isRetreating = g_registry.IsRetreating(ownerID, unit:GetID()),
+			standingOnAlienNest = (mode == AutoHuntCore.Modes.HUNT_ALIENS and fromPlot ~= nil and isAlienNestPlot(fromPlot)),
 			healResumeHP = HEAL_RESUME_HP,
 			rangedDangerHP = RANGED_DANGER_HP,
 			nearestCity = nearestCity,
@@ -458,6 +468,18 @@ local function executeActionForUnit(ownerID, player, unit, mode)
 			lastTargetX, lastTargetY = unit:GetX(), unit:GetY()
 			local nowSetUp = (type(unit.IsSetUpForRangedAttack) == "function" and unit:IsSetUpForRangedAttack() == true)
 			if not nowSetUp and (unit:GetMoves() or 0) >= prevMoves then
+				break
+			end
+		elseif action.kind == "PILLAGE_NEST" then
+			local prevMoves = unit:GetMoves() or 0
+			lastActionKind = "PILLAGE_NEST"
+			lastTargetX, lastTargetY = unit:GetX(), unit:GetY()
+			if MissionTypes ~= nil and MissionTypes.MISSION_PILLAGE ~= nil then
+				pcall(function() unit:PushMission(MissionTypes.MISSION_PILLAGE) end)
+			end
+			local curPlot = unit:GetPlot()
+			local stillOnNest = (curPlot ~= nil and isAlienNestPlot(curPlot))
+			if stillOnNest and (unit:GetMoves() or 0) >= prevMoves then
 				break
 			end
 		elseif action.kind == "ATTACK_RANGED" and action.target ~= nil then

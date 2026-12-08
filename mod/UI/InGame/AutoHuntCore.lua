@@ -213,6 +213,11 @@ function AutoHuntCore.DecideUnitAction(context)
 		return retreatOrHealAction(nearestCity, myHP, healResumeHP)
 	end
 
+	-- 3b. Standing directly on an Alien Nest in Extermination mode -> pillage it immediately (required in Rising Tide).
+	if context.mode == AutoHuntCore.Modes.HUNT_ALIENS and context.standingOnAlienNest == true then
+		return { kind = "PILLAGE_NEST" }
+	end
+
 	-- 4. Empty Alien Nest immediately reachable in 1 turn takes priority in Extermination mode.
 	local nearestNest = selectNearestNest(emptyNests)
 	if nearestNest ~= nil and nearestNest.distance <= moveSteps then

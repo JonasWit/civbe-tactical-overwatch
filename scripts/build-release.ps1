@@ -8,8 +8,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.0',
-    [int]$ModVersion = 1
+    [string]$Version = '1.0.1',
+    [int]$ModVersion = 2
 )
 
 Set-StrictMode -Version Latest

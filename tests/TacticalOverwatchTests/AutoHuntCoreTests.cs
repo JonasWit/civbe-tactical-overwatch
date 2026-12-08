@@ -204,4 +204,38 @@ public sealed class AutoHuntCoreTests
         ");
         Assert.True(result.Boolean);
     }
+
+    [Fact]
+    public void DecideUnitActionPillagesAlienNestWhenStandingOnOneInExterminationModeOnly()
+    {
+        var script = LoadCore();
+        var result = script.DoString(@"
+            local extermAction = AutoHuntCore.DecideUnitAction({
+                mode = 'HUNT_ALIENS',
+                isRanged = true,
+                myHP = 90,
+                maxMoves = 2,
+                isRetreating = false,
+                standingOnAlienNest = true,
+                nearestCity = { cityID = 1, x = 0, y = 0, distance = 10 },
+                emptyNests = { { x = 20, y = 20, distance = 5 } },
+                targets = {},
+                exploreTarget = { x = 25, y = 25, distance = 8 }
+            })
+            local warAction = AutoHuntCore.DecideUnitAction({
+                mode = 'HUNT_WAR',
+                isRanged = true,
+                myHP = 90,
+                maxMoves = 2,
+                isRetreating = false,
+                standingOnAlienNest = true,
+                nearestCity = { cityID = 1, x = 0, y = 0, distance = 10 },
+                emptyNests = {},
+                targets = {},
+                exploreTarget = { x = 25, y = 25, distance = 8 }
+            })
+            return (extermAction.kind == 'PILLAGE_NEST') and (warAction.kind == 'EXPLORE')
+        ");
+        Assert.True(result.Boolean);
+    }
 }

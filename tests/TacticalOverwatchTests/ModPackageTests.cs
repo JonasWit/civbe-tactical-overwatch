@@ -23,7 +23,7 @@ public sealed class ModPackageTests
         Assert.NotNull(root);
         Assert.Equal("Mod", root!.Name.LocalName);
         Assert.False(string.IsNullOrWhiteSpace(root.Attribute("id")?.Value));
-        Assert.Equal("1", root.Attribute("version")?.Value);
+        Assert.Equal("2", root.Attribute("version")?.Value);
 
         var props = root.Element("Properties");
         Assert.NotNull(props);
@@ -127,14 +127,14 @@ public sealed class ModPackageTests
         using var zip = ZipFile.OpenRead(RepoPaths.ReleaseZipPath);
         var entries = zip.Entries.Select(e => e.FullName.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/CivBE Tactical Overwatch (v 1).modinfo", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/UI/InGame/SentryOverwatchCore.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/UI/InGame/SentryOverwatch.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/UI/InGame/AutoHuntCore.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/UI/InGame/AutoHunt.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/UI/InGame/WorldView/UnitPanel.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/Text/ModText_en_US.xml", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 1)/Text/ModText_pl_PL.xml", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/CivBE Tactical Overwatch (v 2).modinfo", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/SentryOverwatchCore.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/SentryOverwatch.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/AutoHuntCore.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/AutoHunt.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/WorldView/UnitPanel.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/Text/ModText_en_US.xml", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 2)/Text/ModText_pl_PL.xml", entries);
     }
 
     private static Dictionary<string, string> ReadLocaleTags(string xmlPath, string tableElementName)
