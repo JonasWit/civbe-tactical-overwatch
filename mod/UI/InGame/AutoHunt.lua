@@ -44,17 +44,6 @@ local g_isExecutingAutoHunt = false
 local g_actedThisTurn = {}
 local g_hydratedPlayers = {}
 
-local function isCallable(value)
-	if type(value) == "function" then
-		return true
-	end
-	if type(value) == "table" then
-		local mt = getmetatable(value)
-		return mt ~= nil and type(mt.__call) == "function"
-	end
-	return false
-end
-
 local function persistPlayerState(playerID)
 	if TacticalStateStore == nil or type(TacticalStateStore.SaveSection) ~= "function" then
 		return
@@ -140,7 +129,7 @@ local function canTeamEmbark(ownerTeam)
 	if ownerTeam == nil or type(ownerTeam.IsHasTech) ~= "function" then
 		return false
 	end
-	if GameInfo == nil or not isCallable(GameInfo.Technologies) then
+	if GameInfo == nil or GameInfo.Technologies == nil then
 		return false
 	end
 	local hasEmbark = false

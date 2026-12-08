@@ -46,6 +46,7 @@ public sealed class AutoHuntBddTests
         local techsTable = {}
         for _, t in ipairs(techsList) do techsTable[t.ID] = t end
         setmetatable(techsTable, {
+            __metatable = 'protected',
             __call = function()
                 local i = 0
                 return function() i = i + 1; return techsList[i] end

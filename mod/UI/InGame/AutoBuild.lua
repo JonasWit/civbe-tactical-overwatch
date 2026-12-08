@@ -39,17 +39,6 @@ local g_registry = AutoBuildCore.CreateCityRegistry()
 local g_isAssigningOrder = false
 local g_hydratedPlayers = {}
 
-local function isCallable(value)
-	if type(value) == "function" then
-		return true
-	end
-	if type(value) == "table" then
-		local mt = getmetatable(value)
-		return mt ~= nil and type(mt.__call) == "function"
-	end
-	return false
-end
-
 local function isCityEligible(city)
 	if city == nil then
 		return false
@@ -195,20 +184,24 @@ local function countBuildingAdvisorRecommendations(buildingID)
 end
 
 local function collectBuildingCandidates(city)
-	if GameInfo == nil or not isCallable(GameInfo.Buildings) or GameInfo.BuildingClasses == nil then
-		return {}
+	if GameInfo == nil or GameInfo.Buildings == nil or GameInfo.BuildingClasses == nil then
+		return {}, 0, 0
 	end
 	if Game ~= nil and type(Game.SetAdvisorRecommenderCity) == "function" then
 		pcall(function() Game.SetAdvisorRecommenderCity(city) end)
 	end
 
 	local candidates = {}
+	local totalScanned = 0
+	local totalNormal = 0
 	local okIter, iterErr = pcall(function()
 		for building in GameInfo.Buildings() do
+			totalScanned = totalScanned + 1
 			local bID = building.ID
 			local classInfo = GameInfo.BuildingClasses[building.BuildingClass]
 			local isNormal = AutoBuildCore.IsNormalBuildingClass(classInfo)
 			if isNormal then
+				totalNormal = totalNormal + 1
 				local okCan, canConstruct = pcall(function() return city:CanConstruct(bID) end)
 				if okCan and canConstruct == true then
 					local cost = building.Cost or 999999
@@ -233,7 +226,7 @@ local function collectBuildingCandidates(city)
 	if not okIter then
 		print("[AutoBuild] Buildings iteration error: " .. tostring(iterErr))
 	end
-	return candidates
+	return candidates, totalScanned, totalNormal
 end
 
 local function assignNextBuildingForCity(playerID, city, isInitialToggle)
@@ -253,15 +246,15 @@ local function assignNextBuildingForCity(playerID, city, isInitialToggle)
 		return false
 	end
 
-	local candidates = collectBuildingCandidates(city)
+	local candidates, totalScanned, totalNormal = collectBuildingCandidates(city)
 	local chosen = AutoBuildCore.SelectNextBuilding(candidates)
 	if chosen == nil then
 		g_registry.ClearReplacingOrder(playerID, cityID)
 		g_registry.SetExpectedOrder(playerID, cityID, current)
 		persistPlayerState(playerID)
 		if isInitialToggle then
-			print(string.format("[AutoBuild] City=%s(id=%d) no constructible normal buildings available; waiting for new tech",
-				tostring(city:GetName()), cityID))
+			print(string.format("[AutoBuild] City=%s(id=%d) no constructible normal buildings available (scanned=%d normal=%d); waiting for new tech",
+				tostring(city:GetName()), cityID, totalScanned, totalNormal))
 		end
 		return false
 	end

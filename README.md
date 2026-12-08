@@ -46,14 +46,14 @@ Includes full **English (`en_US`)** and **Polish (`pl_PL`)** in-game localizatio
 
 ## Installation (Players)
 
-1. Download the latest release ZIP from [**GitHub Releases**](https://github.com/JonasWit/civbe-tactical-overwatch/releases) (e.g., `CivBE-Tactical-Overwatch-v1.2.0.zip`).
+1. Download the latest release ZIP from [**GitHub Releases**](https://github.com/JonasWit/civbe-tactical-overwatch/releases) (e.g., `CivBE-Tactical-Overwatch-v1.2.1.zip`).
 2. Extract the archive into your CivBE `MODS` folder:
    ```text
    Documents\My Games\Sid Meier's Civilization Beyond Earth\MODS\
    ```
    After extracting, you should have:
    ```text
-   ...\MODS\CivBE Tactical Overwatch (v 4)\CivBE Tactical Overwatch (v 4).modinfo
+   ...\MODS\CivBE Tactical Overwatch (v 5)\CivBE Tactical Overwatch (v 5).modinfo
    ```
 3. Launch *Civilization: Beyond Earth – Rising Tide*, open **Mods**, enable **CivBE Tactical Overwatch**, click **Next**, and start or load a Single Player game.
 
@@ -83,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 Build only the `.modinfo` folder and release ZIP:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.2.0 -ModVersion 4
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.2.1 -ModVersion 5
 ```
 
 ## License

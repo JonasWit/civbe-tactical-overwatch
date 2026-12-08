@@ -80,6 +80,7 @@ public sealed class AutoBuildBddTests
         local buildingsTable = {}
         for _, b in ipairs(BuildingsList) do buildingsTable[b.ID] = b end
         setmetatable(buildingsTable, {
+            __metatable = 'protected',
             __call = function()
                 local i = 0
                 return function() i = i + 1; return BuildingsList[i] end
