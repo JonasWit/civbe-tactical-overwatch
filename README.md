@@ -28,18 +28,26 @@ Includes full **English (`en_US`)** and **Polish (`pl_PL`)** in-game localizatio
 - **Smart Retreat & Healing:** Engages only when predicted combat is winnable (`>= 15 HP` remaining after a `1.25x` variance buffer). If every visible fight is a loss (or a ranged unit drops to `<= 35 HP` with an adjacent threat), retreats to the **nearest friendly city** (preferring coastal/aquatic cities for naval units) and heals until `>= 80 HP`.
 - **Clean Turn Flow:** Runs automatically on turn start (`GameEvents.PlayerDoTurn`) and immediately on toggle; automatically handles fortifiable units (infantry/artillery) so they never hang the End Turn button. Cancelled cleanly by clicking again, switching modes, or moving the unit manually.
 
+### 3. City Auto-Build Buildings (City Screen)
+
+- **Toggle button inside CityView** (top-right **Production Management** box): **Auto-Build Buildings** (`Autobudowa budynków`).
+- **Priority 1 — Native Advisor Recommendations:** Calls `Game.SetAdvisorRecommenderCity(city)` and evaluates CivBE's 5 advisors (`Economic`, `Military`, `Science`, `Culture`, `Growth`). Picks the normal building recommended by the most advisors (tie-break: cheapest production cost → lowest ID).
+- **Priority 2 — Cheapest Normal Building:** If no advisor recommends any constructible normal building, automatically queues the cheapest constructible normal building.
+- **Strictly Normal Buildings Only:** Never builds World Wonders, National Wonders, Projects, or Units.
+- **Clean Lifecycle:** When all currently unlocked normal buildings are built, leaves production idle to prompt you while staying enabled (automatically resumes when a new technology unlocks a building). Manually selecting any other production immediately turns Auto-Build OFF for that city.
+
 ---
 
 ## Installation (Players)
 
-1. Download the latest release ZIP from [**GitHub Releases**](https://github.com/JonasWit/civbe-tactical-overwatch/releases) (e.g., `CivBE-Tactical-Overwatch-v1.0.1.zip`).
+1. Download the latest release ZIP from [**GitHub Releases**](https://github.com/JonasWit/civbe-tactical-overwatch/releases) (e.g., `CivBE-Tactical-Overwatch-v1.1.0.zip`).
 2. Extract the archive into your CivBE `MODS` folder:
    ```text
    Documents\My Games\Sid Meier's Civilization Beyond Earth\MODS\
    ```
    After extracting, you should have:
    ```text
-   ...\MODS\CivBE Tactical Overwatch (v 2)\CivBE Tactical Overwatch (v 2).modinfo
+   ...\MODS\CivBE Tactical Overwatch (v 3)\CivBE Tactical Overwatch (v 3).modinfo
    ```
 3. Launch *Civilization: Beyond Earth – Rising Tide*, open **Mods**, enable **CivBE Tactical Overwatch**, click **Next**, and start or load a Single Player game.
 
@@ -48,7 +56,7 @@ Includes full **English (`en_US`)** and **Polish (`pl_PL`)** in-game localizatio
 ## Compatibility & Notes
 
 - **Requires:** *Rising Tide* expansion (`54D2B257-C591-4045-8F17-A69F033166C7`).
-- **Mod compatibility:** Uses `<EntryPoint type="InGameUIAddin">` so `InGame.lua` is **not** modified. Replaces `UnitPanel.lua` via VFS (`import="1"`), so it may conflict with other mods that also replace `UnitPanel.lua`.
+- **Mod compatibility:** Uses `<EntryPoint type="InGameUIAddin">` so `InGame.lua` is **not** modified. Replaces `UnitPanel.lua`, `CityView.xml`, and `CityView.lua` via VFS (`import="1"`), so it may conflict with other mods that replace those UI files.
 - **Save games:** `AffectsSavedGames = 0` — safe to enable/disable on existing saves (active toggle states live in session memory).
 - **Steam Achievements:** As with any official CivBE mod launched via the in-game **Mods** menu, Steam achievements are disabled by the game engine while mods are active.
 
@@ -69,7 +77,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
 Build only the `.modinfo` folder and release ZIP:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.1 -ModVersion 2
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.1.0 -ModVersion 3
 ```
 
 ## License

@@ -59,5 +59,18 @@
 		<Row Tag="TXT_KEY_TOW_WAR_HUNT_HELP">
 			<Text>[NEWLINE]- Autonomously hunts units of civilizations you are at war with (never attacks Aliens or neutral factions and avoids closed neutral borders). Ranged units always fire from range and artillery deploys automatically.[NEWLINE]- Engages only when predicted combat is winnable (at least 15 HP remaining after a 1.25x safety margin). If every visible fight is a loss, retreats to the nearest friendly city and heals to at least 80 HP.[NEWLINE]- Cancelled by clicking again, switching to Extermination, or manually moving the unit.</Text>
 		</Row>
+		<!-- Auto-Build Buildings (CityView) -->
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_LABEL_ON">
+			<Text>[COLOR_POSITIVE_TEXT]Auto-Build Buildings: ON[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_LABEL_OFF">
+			<Text>Auto-Build Buildings: OFF</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_TT_ON">
+			<Text>[COLOR_POSITIVE_TEXT]Auto-Build Buildings (ENABLED)[ENDCOLOR][NEWLINE]- Automatically queues normal buildings only (never Wonders, National Wonders, Projects, or Units).[NEWLINE]- Priority: Advisor recommendations first (Economic, Military, Science, Culture, Growth), then the cheapest available normal building.[NEWLINE]- When all normal buildings are constructed, prompts you to choose production while staying enabled to resume when new technologies unlock buildings.[NEWLINE]- Cancelled by clicking again or manually selecting different production.</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_TT_OFF">
+			<Text>[COLOR_POSITIVE_TEXT]Auto-Build Buildings[ENDCOLOR] ([COLOR_WARNING_TEXT]DISABLED[ENDCOLOR])[NEWLINE]- When enabled, this city automatically builds normal buildings only (never Wonders, National Wonders, Projects, or Units).[NEWLINE]- Priority: Advisor recommendations first (Economic, Military, Science, Culture, Growth), falling back to the cheapest available normal building.[NEWLINE]- Stops cleanly when no normal buildings remain and resumes once new techs unlock buildings. Manually changing production automatically disables this mode.</Text>
+		</Row>
 	</Language_en_US>
 </GameData>

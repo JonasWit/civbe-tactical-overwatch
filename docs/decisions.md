@@ -32,3 +32,12 @@
 - **Rejected alternatives:**
   - Automated GUI/DirectX E2E driving Steam + CivBE — rejected as brittle and impossible in headless CI.
 - **Consequences:** Core logic, adapters, and packaging are deterministically verified in <1 second; live-game verification of new `.modinfo` releases requires a manual launch check in CivBE's Mods menu.
+
+## ADR-005: Detect Manual City Production Overrides via `expectedOrder` State Without Modifying `ProductionPopup.lua`
+
+- **Problem:** When a player manually picks a Unit, Wonder, or different Building in a city with Auto-Build enabled, Auto-Build must immediately turn OFF. Overriding `ProductionPopup.lua` would add another VFS conflict surface.
+- **Decision:** Track `expectedOrder` per city in `AutoBuildCore` and compare it against live city production on `Events.SerialEventCityInfoDirty`, `GameEvents.PlayerDoTurn`, and `LuaEvents.AutoBuild_QueryCity`. Any non-IDLE production differing from `expectedOrder` immediately cancels Auto-Build.
+- **Rejected alternatives:**
+  - Overriding `ProductionPopup.lua` to emit a custom cancel event — rejected to avoid unnecessary VFS conflicts.
+- **Consequences:** Works across all manual production paths (ProductionPopup, queue edits, buying) with zero edits to `ProductionPopup.lua`.
+

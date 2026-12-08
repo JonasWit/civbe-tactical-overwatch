@@ -23,7 +23,7 @@ public sealed class ModPackageTests
         Assert.NotNull(root);
         Assert.Equal("Mod", root!.Name.LocalName);
         Assert.False(string.IsNullOrWhiteSpace(root.Attribute("id")?.Value));
-        Assert.Equal("2", root.Attribute("version")?.Value);
+        Assert.Equal("3", root.Attribute("version")?.Value);
 
         var props = root.Element("Properties");
         Assert.NotNull(props);
@@ -70,11 +70,15 @@ public sealed class ModPackageTests
         // VFS overrides / Lua includes must have import="1"
         Assert.Equal("1", importByPath["UI/InGame/SentryOverwatchCore.lua"]);
         Assert.Equal("1", importByPath["UI/InGame/AutoHuntCore.lua"]);
+        Assert.Equal("1", importByPath["UI/InGame/AutoBuildCore.lua"]);
         Assert.Equal("1", importByPath["UI/InGame/WorldView/UnitPanel.lua"]);
+        Assert.Equal("1", importByPath["UI/InGame/CityView/CityView.xml"]);
+        Assert.Equal("1", importByPath["UI/InGame/CityView/CityView.lua"]);
 
         // Entry points and UpdateDatabase XMLs must have import="0"
         Assert.Equal("0", importByPath["UI/InGame/SentryOverwatch.lua"]);
         Assert.Equal("0", importByPath["UI/InGame/AutoHunt.lua"]);
+        Assert.Equal("0", importByPath["UI/InGame/AutoBuild.lua"]);
         Assert.Equal("0", importByPath["Text/ModText_en_US.xml"]);
         Assert.Equal("0", importByPath["Text/ModText_pl_PL.xml"]);
 
@@ -88,6 +92,7 @@ public sealed class ModPackageTests
             .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         Assert.Contains("UI/InGame/SentryOverwatch.lua", entryPoints);
         Assert.Contains("UI/InGame/AutoHunt.lua", entryPoints);
+        Assert.Contains("UI/InGame/AutoBuild.lua", entryPoints);
 
         // Verify UpdateDatabase actions for both localization XMLs
         var dbUpdates = root.Element("Actions")?.Element("OnModActivated")?.Elements("UpdateDatabase")
@@ -101,7 +106,10 @@ public sealed class ModPackageTests
     public void GivenLocalizedUnitPanel_WhenAllCustomTextKeysChecked_ThenEveryKeyExistsInBothEnglishAndPolishXmls()
     {
         var unitPanelText = File.ReadAllText(RepoPaths.ModFile("UI", "InGame", "WorldView", "UnitPanel.lua"));
-        var referencedKeys = Regex.Matches(unitPanelText, @"TXT_KEY_TOW_[A-Z0-9_]+")
+        var cityViewLuaText = File.ReadAllText(RepoPaths.ModFile("UI", "InGame", "CityView", "CityView.lua"));
+        var cityViewXmlText = File.ReadAllText(RepoPaths.ModFile("UI", "InGame", "CityView", "CityView.xml"));
+        var combinedUiText = unitPanelText + "\n" + cityViewLuaText + "\n" + cityViewXmlText;
+        var referencedKeys = Regex.Matches(combinedUiText, @"TXT_KEY_TOW_[A-Z0-9_]+")
             .Select(m => m.Value)
             .Distinct()
             .ToList();
@@ -127,14 +135,18 @@ public sealed class ModPackageTests
         using var zip = ZipFile.OpenRead(RepoPaths.ReleaseZipPath);
         var entries = zip.Entries.Select(e => e.FullName.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/CivBE Tactical Overwatch (v 2).modinfo", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/SentryOverwatchCore.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/SentryOverwatch.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/AutoHuntCore.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/AutoHunt.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/UI/InGame/WorldView/UnitPanel.lua", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/Text/ModText_en_US.xml", entries);
-        Assert.Contains("CivBE Tactical Overwatch (v 2)/Text/ModText_pl_PL.xml", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/CivBE Tactical Overwatch (v 3).modinfo", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/SentryOverwatchCore.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/SentryOverwatch.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/AutoHuntCore.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/AutoHunt.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/AutoBuildCore.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/AutoBuild.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/WorldView/UnitPanel.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/CityView/CityView.xml", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/UI/InGame/CityView/CityView.lua", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/Text/ModText_en_US.xml", entries);
+        Assert.Contains("CivBE Tactical Overwatch (v 3)/Text/ModText_pl_PL.xml", entries);
     }
 
     private static Dictionary<string, string> ReadLocaleTags(string xmlPath, string tableElementName)

@@ -59,5 +59,18 @@
 		<Row Tag="TXT_KEY_TOW_WAR_HUNT_HELP">
 			<Text>[NEWLINE]- Samodzielnie szuka i atakuje jednostki cywilizacji, z którymi jesteś w stanie wojny (nigdy nie atakuje Obcych ani neutralnych frakcji i omija ich zamknięte granice). Jednostki dystansowe zawsze strzelają z dystansu, a artyleria rozstawia się automatycznie.[NEWLINE]- Atakuje wyłącznie wtedy, gdy przewidywana walka jest wygrana (z zapasem min. 15 HP po buforze 1,25x). Jeśli każdy możliwy atak kończyłby się przegraną, wraca do najbliższego własnego miasta i leczy się do min. 80 HP.[NEWLINE]- Wyłączenie: ponowne kliknięcie przycisku, przełączenie na Eksterminację lub ręczny ruch jednostki.</Text>
 		</Row>
+		<!-- Auto-Build Buildings (CityView) -->
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_LABEL_ON">
+			<Text>[COLOR_POSITIVE_TEXT]Autobudowa budynków: WŁ.[ENDCOLOR]</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_LABEL_OFF">
+			<Text>Autobudowa budynków: WYŁ.</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_TT_ON">
+			<Text>[COLOR_POSITIVE_TEXT]Autobudowa budynków (WŁĄCZONA)[ENDCOLOR][NEWLINE]- Automatycznie zleca kolejne zwykłe budynki (nigdy Cudów, Projektów ani jednostek).[NEWLINE]- Priorytet: najpierw rekomendacje doradców (ekonomiczny, wojskowy, naukowy, kulturowy, wzrostu), następnie najtańszy dostępny zwykły budynek.[NEWLINE]- Gdy wszystkie zwykłe budynki są już zbudowane, miasto prosi o Twój wybór (tryb zostaje włączony i sam wznowi po nowej technologii).[NEWLINE]- Wyłączenie: ponowne kliknięcie przycisku albo ręczny wybór innej produkcji.</Text>
+		</Row>
+		<Row Tag="TXT_KEY_TOW_AUTOBUILD_TT_OFF">
+			<Text>[COLOR_POSITIVE_TEXT]Autobudowa budynków[ENDCOLOR] ([COLOR_WARNING_TEXT]WYŁĄCZONA[ENDCOLOR])[NEWLINE]- Po włączeniu miasto samo buduje kolejne zwykłe budynki (nigdy Cudów, Projektów ani jednostek).[NEWLINE]- Priorytet: najpierw sugestie doradców (ekonomiczny, wojskowy, naukowy, kulturowy, wzrostu), a gdy brak sugestii — najtańszy dostępny zwykły budynek.[NEWLINE]- Gdy zabraknie budynków, prosi o Twój wybór i wznawia po odkryciu nowej technologii. Ręczny wybór innej produkcji automatycznie wyłącza tryb.</Text>
+		</Row>
 	</Language_pl_PL>
 </GameData>

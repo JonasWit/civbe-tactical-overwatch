@@ -8,8 +8,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.1',
-    [int]$ModVersion = 2
+    [string]$Version = '1.1.0',
+    [int]$ModVersion = 3
 )
 
 Set-StrictMode -Version Latest
@@ -32,7 +32,11 @@ $manifestFiles = @(
     @{ Path = 'UI/InGame/SentryOverwatch.lua';     Import = 0 },
     @{ Path = 'UI/InGame/AutoHuntCore.lua';        Import = 1 },
     @{ Path = 'UI/InGame/AutoHunt.lua';            Import = 0 },
+    @{ Path = 'UI/InGame/AutoBuildCore.lua';       Import = 1 },
+    @{ Path = 'UI/InGame/AutoBuild.lua';           Import = 0 },
     @{ Path = 'UI/InGame/WorldView/UnitPanel.lua'; Import = 1 },
+    @{ Path = 'UI/InGame/CityView/CityView.xml';   Import = 1 },
+    @{ Path = 'UI/InGame/CityView/CityView.lua';   Import = 1 },
     @{ Path = 'Text/ModText_en_US.xml';            Import = 0 },
     @{ Path = 'Text/ModText_pl_PL.xml';            Import = 0 }
 )
@@ -67,8 +71,8 @@ $modInfoXml = @"
   <Properties>
     <Name>CivBE Tactical Overwatch</Name>
     <Stability>Stable</Stability>
-    <Teaser>Persistent Land/Naval/Air/Orbital Overwatch and Autonomous Combat Modes (Extermination &amp; War Auto-Attack).</Teaser>
-    <Description>Adds persistent reactive Overwatch for Land/Naval ranged units (Alert), Air units (with survivability and interceptor checks, carrier-aware), and attacking Orbital satellites (including tiles directly beneath), plus two autonomous combat modes: Extermination (hunts Aliens, clears empty nests, explores) and Auto-Attack (War) with automatic artillery setup and nearest-city retreat/healing. Includes English and Polish localization. Requires Rising Tide.</Description>
+    <Teaser>Persistent Overwatch (Land/Naval/Air/Orbital), Autonomous Combat (Extermination &amp; War), and City Auto-Build Buildings.</Teaser>
+    <Description>Adds persistent reactive Overwatch for Land/Naval ranged units (Alert), Air units (with survivability and interceptor checks, carrier-aware), and attacking Orbital satellites (including tiles directly beneath), two autonomous combat modes (Extermination with automatic Rising Tide nest pillaging, and Auto-Attack War with artillery setup and nearest-city retreat), and a per-city Auto-Build Buildings toggle (Advisor recommendations first, then cheapest normal building). Includes English and Polish localization. Requires Rising Tide.</Description>
     <Authors>JonasWit</Authors>
     <HideSetupGame>0</HideSetupGame>
     <AffectsSavedGames>0</AffectsSavedGames>
@@ -102,6 +106,10 @@ $filesBlock
     <EntryPoint type="InGameUIAddin" file="UI/InGame/AutoHunt.lua">
       <Name>AutoHunt</Name>
       <Description>Autonomous Extermination and War Auto-Attack Modes</Description>
+    </EntryPoint>
+    <EntryPoint type="InGameUIAddin" file="UI/InGame/AutoBuild.lua">
+      <Name>AutoBuild</Name>
+      <Description>Per-City Auto-Build Buildings (Advisor Priority -> Cheapest Normal Building)</Description>
     </EntryPoint>
   </EntryPoints>
 </Mod>

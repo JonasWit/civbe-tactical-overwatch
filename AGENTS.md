@@ -17,11 +17,14 @@ This builds the `.modinfo` package and release `.zip` into `dist/` and runs all 
 - **Pure functional cores (Lua 5.1, zero CivBE globals):**
   - `mod/UI/InGame/SentryOverwatchCore.lua`
   - `mod/UI/InGame/AutoHuntCore.lua`
+  - `mod/UI/InGame/AutoBuildCore.lua`
 - **Thin CivBE engine adapters (`InGameUIAddin` entry points):**
   - `mod/UI/InGame/SentryOverwatch.lua`
   - `mod/UI/InGame/AutoHunt.lua`
-- **UI integration (VFS override for Rising Tide):**
+  - `mod/UI/InGame/AutoBuild.lua`
+- **UI integration (VFS overrides for Rising Tide):**
   - `mod/UI/InGame/WorldView/UnitPanel.lua` (localized via `TXT_KEY_TOW_*`)
+  - `mod/UI/InGame/CityView/CityView.xml` & `CityView.lua` (localized via `TXT_KEY_TOW_AUTOBUILD_*`)
 - **Bilingual text tables (`UpdateDatabase`):**
   - `mod/Text/ModText_en_US.xml`
   - `mod/Text/ModText_pl_PL.xml`

@@ -9,9 +9,9 @@ internal static class RepoPaths
     public static string RepoRoot { get; } = FindRepoRoot();
     public static string ModRoot => Path.Combine(RepoRoot, "mod");
     public static string DistRoot => Path.Combine(RepoRoot, "dist");
-    public static string StagedModRoot => Path.Combine(DistRoot, "CivBE Tactical Overwatch (v 2)");
-    public static string ModInfoPath => Path.Combine(StagedModRoot, "CivBE Tactical Overwatch (v 2).modinfo");
-    public static string ReleaseZipPath => Path.Combine(DistRoot, "CivBE-Tactical-Overwatch-v1.0.1.zip");
+    public static string StagedModRoot => Path.Combine(DistRoot, "CivBE Tactical Overwatch (v 3)");
+    public static string ModInfoPath => Path.Combine(StagedModRoot, "CivBE Tactical Overwatch (v 3).modinfo");
+    public static string ReleaseZipPath => Path.Combine(DistRoot, "CivBE-Tactical-Overwatch-v1.1.0.zip");
 
     public static string ModFile(params string[] segments) =>
         Path.Combine([ModRoot, .. segments]);
